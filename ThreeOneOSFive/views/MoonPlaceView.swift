@@ -1,0 +1,675 @@
+import SwiftUI
+
+private enum MoonPlaceMode: String, CaseIterable, Identifiable {
+    case v1f = "FREE FIRE TH"
+    case v2fx = "FREE FIRE MAX"
+
+    var id: String { rawValue }
+    
+    var imageName: String {
+        self == .v1f ? "FFNormal" : "FFMax"
+    }
+}
+
+private struct MoonPlacePatchOption: Identifiable {
+    let id: String
+    let title: String
+    let aliases: [String]
+    let excludedAliases: [String]
+    let mode: MoonPlaceMode
+
+    func matches(_ item: PatchLibraryItem) -> Bool {
+        let name = item.packageURL.deletingPathExtension().lastPathComponent
+        return aliases.contains { name.localizedCaseInsensitiveContains($0) }
+            && !excludedAliases.contains { name.localizedCaseInsensitiveContains($0) }
+    }
+}
+
+private enum MoonPlaceCatalog {
+    static let doloresOptions: [MoonPlacePatchOption] = [
+        .init(id: "v1f-dolor-cabeza", title: "Dolor cabeza", aliases: ["CABEZA ANTENA FFTH", "CABEZA SN"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-dolor-cuello", title: "Dolor cuello", aliases: ["CUELLO DUMMY V1"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-dolor-pecho", title: "Dolor pecho", aliases: ["PECHO DUMMY V1"], excludedAliases: [], mode: .v1f),
+        
+        .init(id: "v2fx-dolor-cabeza", title: "Dolor cabeza", aliases: ["AIMBOT MOON CABEZA", "CABEZA SN"], excludedAliases: [], mode: .v2fx),
+        .init(id: "v2fx-dolor-cuello", title: "Dolor cuello", aliases: ["CUELLO DUMMY V2"], excludedAliases: [], mode: .v2fx),
+        .init(id: "v2fx-dolor-pecho", title: "Dolor pecho", aliases: ["PECHO DUMMY V2"], excludedAliases: [], mode: .v2fx)
+    ]
+    
+    static let hachesOptions: [MoonPlacePatchOption] = [
+        .init(id: "v1f-h-verde", title: "H verde", aliases: ["H VERDE DUMMY V1"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-h-rojo", title: "H rojo", aliases: ["H ROJO DUMMY V1"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-h-pj", title: "H Pj", aliases: ["H PJ DUMMY V1"], excludedAliases: [], mode: .v1f),
+        
+        .init(id: "v2fx-h-verde", title: "H verde", aliases: ["H VERDE DUMMY V2"], excludedAliases: [], mode: .v2fx),
+        .init(id: "v2fx-h-rojo", title: "H rojo", aliases: ["H ROJO DUMMY V2"], excludedAliases: [], mode: .v2fx),
+        .init(id: "v2fx-h-pj", title: "H Pj", aliases: ["H PJ DUMMY V2"], excludedAliases: [], mode: .v2fx)
+    ]
+}
+
+@MainActor
+private final class MoonPlaceAuthStore: ObservableObject {
+    @Published var isAuthenticated = false
+    @Published var isRestoring = false
+    @Published var username = ""
+    @Published var phone = ""
+    @Published var expiresAt: Date?
+    @Published var errorMessage: String?
+    @Published var isWorking = false
+
+    private let client: any MoonPlaceSessionBackend
+
+    init() {
+        client = FirebaseAuthenticationClient.isConfigured ? FirebaseAuthenticationClient() : SupabaseAuthenticationClient()
+        guard let cached = client.cachedProfile() else { return }
+        username = cached.username
+        phone = cached.phone
+        expiresAt = cached.expiresAt
+        isRestoring = true
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            if let restored = await self.client.restoreSession() {
+                self.username = restored.username
+                self.phone = restored.phone
+                self.expiresAt = restored.expiresAt
+                self.isAuthenticated = true
+            } else {
+                self.username = ""
+                self.phone = ""
+                self.expiresAt = nil
+            }
+            self.isRestoring = false
+        }
+    }
+
+    func login(key: String) {
+        guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMessage = "Enter your license key."
+            return
+        }
+        isWorking = true
+        errorMessage = nil
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            do {
+                apply(try await client.login(username: "user", password: "password", key: key))
+            } catch {
+                isWorking = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func apply(_ result: MoonPlaceAuthenticationResult) {
+        username = result.username
+        phone = result.phone
+        expiresAt = result.expiresAt
+        isAuthenticated = true
+        isWorking = false
+        errorMessage = nil
+    }
+
+    func logout() {
+        client.signOut(username: username)
+        username = ""
+        phone = ""
+        expiresAt = nil
+        isAuthenticated = false
+        isRestoring = false
+    }
+}
+
+public struct MoonPlaceView: View {
+    @EnvironmentObject private var patchStore: PatchProjectStore
+    @StateObject private var auth = MoonPlaceAuthStore()
+    @State private var selectedMode: MoonPlaceMode?
+    
+    @State private var selectedOption: MoonPlacePatchOption?
+    @State private var workingOptionID: String?
+    @State private var message: String?
+    @State private var showAdvanced = false
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            MoonPlaceBackground()
+            if !auth.isAuthenticated {
+                MoonPlaceLoginView(auth: auth)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if selectedMode == nil {
+                MoonPlaceModeView(auth: auth, selectedMode: $selectedMode, showAdvanced: $showAdvanced)
+                    .transition(.opacity)
+            } else {
+                MoonPlaceSelectorView(
+                    auth: auth,
+                    mode: selectedMode!,
+                    doloresOptions: MoonPlaceCatalog.doloresOptions.filter { $0.mode == selectedMode! },
+                    hachesOptions: MoonPlaceCatalog.hachesOptions.filter { $0.mode == selectedMode! },
+                    items: patchStore.items,
+                    isBusy: patchStore.isBusy,
+                    workingOptionID: workingOptionID,
+                    onBack: { selectedMode = nil },
+                    onLogout: { auth.logout(); selectedMode = nil },
+                    onToggle: toggle
+                )
+                .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: auth.isAuthenticated)
+        .animation(.easeInOut(duration: 0.35), value: selectedMode)
+        .sheet(item: $selectedOption) { option in
+            MoonPlacePatchInfoView(option: option, item: matchingItem(for: option))
+        }
+        .sheet(isPresented: $showAdvanced) {
+            PatchProjectsView()
+        }
+        .alert("COBALT", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK") { message = nil }
+        } message: {
+            Text(message ?? "")
+        }
+    }
+
+    private func matchingItem(for option: MoonPlacePatchOption) -> PatchLibraryItem? {
+        patchStore.items.first(where: option.matches)
+    }
+
+    private func toggle(_ option: MoonPlacePatchOption) {
+        guard let item = matchingItem(for: option), let project = item.project else {
+            message = "Import the matching .3105 package in Advanced Patches before using this option."
+            return
+        }
+        guard workingOptionID == nil else { return }
+        workingOptionID = option.id
+        Task.detached(priority: .userInitiated) {
+            do {
+                if let receipt = DevicePatchService.latestReceipt(projectID: project.id) {
+                    try DevicePatchService.restore(receipt: receipt)
+                } else {
+                    let source = item.summary.schemaVersion >= 2 && item.canInspectContents
+                        ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
+                        : project
+                    _ = try DevicePatchService.apply(project: source)
+                }
+                await MainActor.run {
+                    patchStore.reload()
+                    workingOptionID = nil
+                }
+            } catch let error as PatchPackageError {
+                await MainActor.run {
+                    workingOptionID = nil
+                    message = error.localizedDescription
+                }
+            } catch {
+                await MainActor.run {
+                    workingOptionID = nil
+                    message = "The patch operation failed. Check device support and the target app."
+                }
+            }
+        }
+    }
+}
+
+private struct MoonPlaceBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.02, green: 0.05, blue: 0.1), Color(red: 0.01, green: 0.02, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
+            
+            // Add some blue subtle glows in corners like the images
+            RadialGradient(colors: [Color.blue.opacity(0.3), Color.clear], center: .topLeading, startRadius: 0, endRadius: 300).ignoresSafeArea()
+            RadialGradient(colors: [Color.blue.opacity(0.2), Color.clear], center: .bottomTrailing, startRadius: 0, endRadius: 300).ignoresSafeArea()
+            RadialGradient(colors: [Color.blue.opacity(0.15), Color.clear], center: .center, startRadius: 0, endRadius: 200).ignoresSafeArea()
+        }
+    }
+}
+
+private struct MoonPlaceLoginView: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+
+    @State private var key = ""
+    @AppStorage("savedLicenseKey") private var savedLicenseKey = ""
+    @State private var rememberKey = true
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Image("CobaltLogo")
+                  .resizable()
+                  .scaledToFit()
+                  .frame(width: 130, height: 130)
+                  .clipShape(Circle())
+                  .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
+
+            Text("WELCOME TO COBALT")
+                .font(.system(size: 28, weight: .black, design: .rounded))
+                .foregroundStyle(.white)
+
+              Text("Secure access to your control system")
+                  .font(.caption)
+                  .foregroundStyle(MoonPlaceTheme.textSecondary)
+                  .tracking(1)
+                .multilineTextAlignment(.center)
+
+            VStack(spacing: 12) {
+                MoonPlaceField(title: "LICENSE KEY", text: $key, icon: "key.fill")
+            }
+
+            if auth.isRestoring {
+                HStack(spacing: 8) {
+                    ProgressView().tint(.white)
+                    Text("RESTORING SESSION...")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+            }
+
+            Button {
+                if rememberKey { savedLicenseKey = key } else { savedLicenseKey = "" }
+                auth.login(key: key)
+            } label: {
+                if auth.isWorking {
+                    ProgressView().tint(.white)
+                } else {
+                    Text("LOGIN")
+                }
+            }
+                .buttonStyle(MoonPlacePrimaryButton())
+                .disabled(auth.isWorking || auth.isRestoring)
+
+            Toggle("Remember License Key", isOn: $rememberKey)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white.opacity(0.8))
+                .toggleStyle(SwitchToggleStyle(tint: MoonPlaceTheme.accentBlue))
+                .padding(.top, 16)
+                .padding(.horizontal, 4)
+            
+            if let error = auth.errorMessage { Text(error).font(.caption).foregroundStyle(.red.opacity(0.9)).multilineTextAlignment(.center) }
+        }
+        .padding(28)
+        .frame(maxWidth: 430)
+          .onAppear {
+              if !savedLicenseKey.isEmpty {
+                  key = savedLicenseKey
+                  rememberKey = true
+              }
+          }
+    }
+}
+
+private struct MoonPlaceModeView: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+    @Binding var selectedMode: MoonPlaceMode?
+    @Binding var showAdvanced: Bool
+
+    var body: some View {
+        VStack(spacing: 24) {
+            
+            VStack(spacing: 8) {
+                Image("CobaltLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 100, height: 100)
+                    .clipShape(Circle())
+                    .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
+                    .padding(.bottom, 8)
+                
+                Text("COBALT PROFILES")
+                    .font(.system(size: 26, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .tracking(1)
+                
+                Text("Selecciona tu versión del juego")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+            .padding(.bottom, 10)
+            
+            VStack(spacing: 16) {
+                ForEach(MoonPlaceMode.allCases) { mode in
+                    Button { 
+                        let impact = UIImpactFeedbackGenerator(style: .light)
+                        impact.impactOccurred()
+                        selectedMode = mode 
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(mode.imageName)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 44, height: 44)
+                                .clipShape(Circle())
+                            
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(mode.rawValue)
+                                    .font(.headline.weight(.black))
+                                    .foregroundStyle(.white)
+                                
+                                Text("Abrir panel de control")
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.6))
+                            }
+                            Spacer()
+                            
+                            Image(systemName: "chevron.right")
+                                .font(.body.weight(.bold))
+                                .foregroundStyle(MoonPlaceTheme.accentBlue)
+                        }
+                        .padding(20)
+                        .background(Color.black.opacity(0.3))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.5), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            
+            MoonPlaceAccountBadge(auth: auth)
+                .padding(.top, 4)
+            
+            Button { showAdvanced = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "gearshape")
+                    Text("Ajustes avanzados")
+                    Image(systemName: "chevron.right")
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .padding()
+            }
+            
+            Spacer()
+
+            VStack(spacing: 4) {
+                Text("ENYELL TOOLS Y ALEX LANDS")
+                    .font(.caption.weight(.heavy))
+                Text("Enyell Dev")
+                    .font(.caption2.weight(.medium))
+                Text("Systems Developer & Designer")
+                    .font(.caption2.weight(.medium))
+                Text("COBALT • Versión 2.0")
+                    .font(.system(size: 10, weight: .medium))
+                    .padding(.top, 4)
+            }
+            .foregroundStyle(.white.opacity(0.4))
+            .padding(.bottom, 20)
+        }
+        .padding(28)
+        .frame(maxWidth: 500)
+    }
+}
+
+private struct MoonPlaceSelectorView: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+    let mode: MoonPlaceMode
+    let doloresOptions: [MoonPlacePatchOption]
+    let hachesOptions: [MoonPlacePatchOption]
+    let items: [PatchLibraryItem]
+    let isBusy: Bool
+    let workingOptionID: String?
+    let onBack: () -> Void
+    let onLogout: () -> Void
+    let onToggle: (MoonPlacePatchOption) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                // Header navigation
+                HStack {
+                    Button(action: onBack) { 
+                        Image(systemName: "chevron.left")
+                            .font(.title3.weight(.bold))
+                            .frame(width: 44, height: 44)
+                            .background(Color.white.opacity(0.1), in: Circle())
+                    }
+                    Spacer()
+                    VStack(spacing: 4) {
+                        Image("CobaltLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 44, height: 44)
+                            .clipShape(Circle())
+                        Text("COBALT")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .tracking(2)
+                    }
+                    Spacer()
+                    Button(action: onLogout) { 
+                        Image(systemName: "gearshape.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .background(Color.white.opacity(0.1), in: Circle())
+                    }
+                }
+                .foregroundStyle(.white)
+                
+                VStack(spacing: 6) {
+                    Text("Control Panel")
+                        .font(.system(size: 32, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                    
+                    HStack {
+                        Circle().fill(MoonPlaceTheme.accentBlue).frame(width: 6, height: 6).moonGlow(MoonPlaceTheme.accentBlue, radius: 4)
+                        Text(mode.rawValue)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(MoonPlaceTheme.accentBlue)
+                    }
+                }
+                
+                // Status Section
+                HStack {
+                    Spacer()
+                    Circle().fill(Color.green).frame(width: 6, height: 6)
+                    Text("Sistema en línea")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Spacer()
+                }
+                .padding(.vertical, 8)
+                .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.2)), alignment: .bottom)
+                .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.2)), alignment: .top)
+
+                VStack(spacing: 32) {
+                    // DOLORES Section
+                    VStack(spacing: 16) {
+                        HStack {
+                            Text("DOLORES")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .tracking(1)
+                            Spacer()
+                        }
+                        .overlay(Rectangle().frame(height: 1).foregroundColor(MoonPlaceTheme.accentBlue.opacity(0.5)), alignment: .bottom)
+                        .padding(.bottom, 8)
+                        
+                        ForEach(doloresOptions) { option in
+                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
+                        }
+                    }
+                    
+                    // HACHES Section
+                    VStack(spacing: 16) {
+                        HStack {
+                            Text("HACHES")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.white.opacity(0.8))
+                                .tracking(1)
+                            Spacer()
+                        }
+                        .overlay(Rectangle().frame(height: 1).foregroundColor(MoonPlaceTheme.accentBlue.opacity(0.5)), alignment: .bottom)
+                        .padding(.bottom, 8)
+                        
+                        ForEach(hachesOptions) { option in
+                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
+                        }
+                    }
+                }
+                .padding(.top, 16)
+            }
+            .padding(24)
+        }
+    }
+}
+
+private struct MoonPlaceToggleRow: View {
+    let option: MoonPlacePatchOption
+    let items: [PatchLibraryItem]
+    let workingOptionID: String?
+    let isBusy: Bool
+    let onToggle: (MoonPlacePatchOption) -> Void
+    
+    var body: some View {
+        let item = items.first(where: option.matches)
+        let isApplied = item != nil && DevicePatchService.latestReceipt(projectID: item!.id) != nil
+        
+        HStack(spacing: 20) {
+            Image(systemName: "scope")
+                .font(.title2)
+                .foregroundStyle(MoonPlaceTheme.accentBlue)
+            
+            Text(option.title)
+                .font(.body)
+                .foregroundStyle(.white)
+            
+            Spacer()
+            
+            Button {
+                let impact = UIImpactFeedbackGenerator(style: isApplied ? .soft : .medium)
+                impact.impactOccurred()
+                onToggle(option)
+            } label: {
+                if workingOptionID == option.id {
+                    ProgressView().tint(.white)
+                } else {
+                    ZStack(alignment: isApplied ? .trailing : .leading) {
+                        Capsule()
+                            .fill(isApplied ? MoonPlaceTheme.accentBlue : Color.white.opacity(0.2))
+                            .frame(width: 50, height: 30)
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 26, height: 26)
+                            .padding(2)
+                    }
+                }
+            }
+            .disabled(isBusy || workingOptionID != nil)
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 4)
+        .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.1)), alignment: .bottom)
+    }
+}
+
+private struct MoonPlacePatchInfoView: View {
+    let option: MoonPlacePatchOption
+    let item: PatchLibraryItem?
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image("CobaltLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 90, height: 90)
+                .clipShape(Circle())
+                .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
+
+            Text(option.title).font(.title2.bold())
+            Text(item?.packageURL.lastPathComponent ?? "Package not loaded")
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+            Text("Use the tile to apply the packaged patch or restore its original files.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+        }
+        .padding(32)
+        .presentationDetents([.medium])
+    }
+}
+
+private struct MoonPlaceField: View {
+    let title: String
+    @Binding var text: String
+    let icon: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: icon).foregroundStyle(.blue)
+            TextField(title, text: $text).foregroundStyle(.white).textInputAutocapitalization(.never).autocorrectionDisabled()
+        }
+        .padding(14)
+        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+private struct MoonPlaceAccountBadge: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle().fill(Color.blue.opacity(0.2)).frame(width: 50, height: 50)
+                Image(systemName: "person.fill").font(.title2).foregroundStyle(.blue)
+            }
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text(auth.username.isEmpty ? "Invitado" : auth.username)
+                    .font(.headline.bold())
+                    .foregroundStyle(.white)
+                Text("Usuario")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            
+            Spacer()
+            
+            HStack(spacing: 4) {
+                Circle().fill(Color.green).frame(width: 6, height: 6)
+                Text("Suscripción activa")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.green)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.green.opacity(0.1), in: Capsule())
+            .overlay(Capsule().stroke(Color.green.opacity(0.3), lineWidth: 1))
+        }
+        .padding()
+        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
+        
+        // Expiration date banner below
+        HStack {
+            Image(systemName: "calendar")
+                .foregroundStyle(MoonPlaceTheme.accentBlue)
+            Text("Vence: " + expirationText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white)
+            Spacer()
+        }
+        .padding()
+        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
+    }
+
+    private var expirationText: String {
+        guard let expiresAt = auth.expiresAt else { return "Sin vencimiento" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "es_ES")
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: expiresAt)
+    }
+}
+
+private struct MoonPlacePrimaryButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline.weight(.black))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(16)
+            .background(MoonPlaceTheme.buttonGradient, in: RoundedRectangle(cornerRadius: 14))
+            .moonGlow(MoonPlaceTheme.accentBlue, radius: configuration.isPressed ? 12 : 8)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.3), value: configuration.isPressed)
+    }
+}
