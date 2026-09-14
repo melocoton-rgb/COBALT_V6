@@ -173,15 +173,15 @@
 		3105A121 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3105A122 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3105B123 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		C0B417A000 /* MoonPlaceView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonPlaceView.swift; sourceTree = "<group>"; };
-		C0B417A001 /* CobaltSplashView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CobaltSplashView.swift; sourceTree = "<group>"; };
-		C0B417A002 /* MoonLogoView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonLogoView.swift; sourceTree = "<group>"; };
-		C0B417A003 /* MoonParticleField.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonParticleField.swift; sourceTree = "<group>"; };
-		C0B417A004 /* MoonPlaceTheme.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonPlaceTheme.swift; sourceTree = "<group>"; };
-		C0B417A005 /* MoonPlaceWelcomeView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonPlaceWelcomeView.swift; sourceTree = "<group>"; };
-		C0B417A006 /* FirebaseAuthenticationClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FirebaseAuthenticationClient.swift; sourceTree = "<group>"; };
-		C0B417A007 /* KeyAuthConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KeyAuthConfiguration.swift; sourceTree = "<group>"; };
-		C0B417A008 /* MoonKeyValidator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MoonKeyValidator.swift; sourceTree = "<group>"; };
+		C0B417A000 /* MoonPlaceView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/MoonPlaceView.swift; sourceTree = "<group>"; };
+		C0B417A001 /* CobaltSplashView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/CobaltSplashView.swift; sourceTree = "<group>"; };
+		C0B417A002 /* MoonLogoView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/MoonLogoView.swift; sourceTree = "<group>"; };
+		C0B417A003 /* MoonParticleField.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/MoonParticleField.swift; sourceTree = "<group>"; };
+		C0B417A004 /* MoonPlaceTheme.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/MoonPlaceTheme.swift; sourceTree = "<group>"; };
+		C0B417A005 /* MoonPlaceWelcomeView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = views/MoonPlaceWelcomeView.swift; sourceTree = "<group>"; };
+		C0B417A006 /* FirebaseAuthenticationClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/FirebaseAuthenticationClient.swift; sourceTree = "<group>"; };
+		C0B417A007 /* KeyAuthConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/KeyAuthConfiguration.swift; sourceTree = "<group>"; };
+		C0B417A008 /* MoonKeyValidator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/MoonKeyValidator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
