@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/images/app-icon.png" width="132" alt="3105 app icon">
+  <img src="ThreeOneOSFive/Assets.xcassets/CobaltLogo.imageset/CobaltLogo.png" width="132" alt="COBALT V2 app icon">
 </p>
 
-<h1 align="center">3105</h1>
+<h1 align="center">COBALT V2</h1>
 
 <p align="center">
-  An iOS content hub and manager for patches, app data, dialer themes, and PosterBoard wallpapers.
+  Sistema de inyección COBALT V2
 </p>
 
 <p align="center">
