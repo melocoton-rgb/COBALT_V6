@@ -174,35 +174,68 @@ struct OnboardingView: View {
     }
 
     private var welcomePage: some View {
-        VStack(spacing: 20) {
-            featureIcon(systemName: "sparkles", color: AppTheme.accent)
+        ZStack {
+            // Dark COBALT background for the welcome page only
+            LinearGradient(
+                colors: [Color(red: 0.02, green: 0.05, blue: 0.12), Color(red: 0.01, green: 0.02, blue: 0.06)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(Color.blue.opacity(0.3), lineWidth: 1)
+            )
 
-            VStack(spacing: 10) {
-                Text(language.text("onboarding.welcome_title"))
-                    .font(.title2.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(language.text("onboarding.welcome_message"))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // Ambient glow
+            RadialGradient(colors: [Color.blue.opacity(0.2), Color.clear], center: .topLeading, startRadius: 0, endRadius: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
 
-            Label(language.text("onboarding.welcome_badge"), systemImage: "checkmark.seal.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(AppTheme.accent)
+            VStack(spacing: 28) {
+                // Cobalt logo
+                Image("CobaltLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 110, height: 110)
+                    .clipShape(Circle())
+                    .shadow(color: Color.blue.opacity(0.7), radius: 18, x: 0, y: 0)
+
+                VStack(spacing: 10) {
+                    Text(language.text("onboarding.welcome_title"))
+                        .font(.system(size: 28, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(language.text("onboarding.welcome_message"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .tracking(1)
+                }
+
+                // Badge
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
+                    Text(language.text("onboarding.welcome_badge"))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Color.blue.opacity(0.12), in: Capsule())
+                .overlay(Capsule().stroke(Color.blue.opacity(0.4), lineWidth: 1))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(
-                    Color(uiColor: .secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                )
+            }
+            .padding(32)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
     }
+
 
     private var versionsPage: some View {
         VStack(spacing: 20) {

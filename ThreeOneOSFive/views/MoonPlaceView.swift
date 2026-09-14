@@ -314,7 +314,7 @@ private struct MoonPlaceModeView: View {
                     .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
                     .padding(.bottom, 8)
                 
-                Text("COBALT PROFILES")
+                Text("PERFILES COBALT")
                     .font(.system(size: 26, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
                     .tracking(1)
@@ -386,11 +386,11 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT • Versión 2.0")
+                Text("COBALT · Versión 2.0")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
-            .foregroundStyle(.white.opacity(0.4))
+            .foregroundStyle(.white.opacity(0.6))
             .padding(.bottom, 20)
         }
         .padding(28)
@@ -426,10 +426,11 @@ private struct MoonPlaceSelectorView: View {
                         Image("CobaltLogo")
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 44, height: 44)
+                            .frame(width: 54, height: 54)
                             .clipShape(Circle())
+                            .moonGlow(MoonPlaceTheme.accentBlue, radius: 6)
                         Text("COBALT")
-                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .font(.system(size: 13, weight: .black, design: .rounded))
                             .tracking(2)
                     }
                     Spacer()
@@ -443,8 +444,8 @@ private struct MoonPlaceSelectorView: View {
                 .foregroundStyle(.white)
                 
                 VStack(spacing: 6) {
-                    Text("Control Panel")
-                        .font(.system(size: 32, weight: .black, design: .rounded))
+                    Text("Panel de control")
+                        .font(.system(size: 28, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
                     
                     HStack {
@@ -482,7 +483,7 @@ private struct MoonPlaceSelectorView: View {
                         .padding(.bottom, 8)
                         
                         ForEach(doloresOptions) { option in
-                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
+                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, sectionIcon: "scope", onToggle: onToggle)
                         }
                     }
                     
@@ -495,15 +496,19 @@ private struct MoonPlaceSelectorView: View {
                                 .tracking(1)
                             Spacer()
                         }
-                        .overlay(Rectangle().frame(height: 1).foregroundColor(MoonPlaceTheme.accentBlue.opacity(0.5)), alignment: .bottom)
+                        .overlay(Rectangle().frame(height: 1).foregroundColor(Color(red: 0.0, green: 0.7, blue: 0.4).opacity(0.6)), alignment: .bottom)
                         .padding(.bottom, 8)
                         
                         ForEach(hachesOptions) { option in
-                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
+                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, sectionIcon: "eye.circle.fill", onToggle: onToggle)
                         }
                     }
                 }
                 .padding(.top, 16)
+
+                // User info block at the bottom
+                MoonPlaceControlPanelUserBadge(auth: auth)
+                    .padding(.top, 8)
             }
             .padding(24)
         }
@@ -515,16 +520,18 @@ private struct MoonPlaceToggleRow: View {
     let items: [PatchLibraryItem]
     let workingOptionID: String?
     let isBusy: Bool
+    let sectionIcon: String
     let onToggle: (MoonPlacePatchOption) -> Void
     
     var body: some View {
         let item = items.first(where: option.matches)
         let isApplied = item != nil && DevicePatchService.latestReceipt(projectID: item!.id) != nil
+        let iconColor = sectionIcon == "scope" ? MoonPlaceTheme.accentBlue : Color(red: 0.0, green: 0.7, blue: 0.4)
         
         HStack(spacing: 20) {
-            Image(systemName: "scope")
+            Image(systemName: sectionIcon)
                 .font(.title2)
-                .foregroundStyle(MoonPlaceTheme.accentBlue)
+                .foregroundStyle(iconColor)
             
             Text(option.title)
                 .font(.body)
@@ -604,6 +611,20 @@ private struct MoonPlaceField: View {
 private struct MoonPlaceAccountBadge: View {
     @ObservedObject var auth: MoonPlaceAuthStore
 
+    private var subscriptionStatus: (label: String, color: Color, isActive: Bool) {
+        guard let expiresAt = auth.expiresAt else {
+            return ("Sin expiración", .blue, true)
+        }
+        return expiresAt > Date()
+            ? ("Suscripción activa", .green, true)
+            : ("Suscripción vencida", .red, false)
+    }
+
+    private var daysRemaining: Int? {
+        guard let expiresAt = auth.expiresAt, expiresAt > Date() else { return nil }
+        return Calendar.current.dateComponents([.day], from: Date(), to: expiresAt).day
+    }
+
     var body: some View {
         HStack(spacing: 16) {
             ZStack {
@@ -612,51 +633,116 @@ private struct MoonPlaceAccountBadge: View {
             }
             
             VStack(alignment: .leading, spacing: 4) {
-                Text(auth.username.isEmpty ? "Invitado" : auth.username)
+                Text(auth.username.isEmpty ? "Usuario" : auth.username)
                     .font(.headline.bold())
                     .foregroundStyle(.white)
-                Text("Usuario")
+                Text("Licencia vinculada")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.6))
             }
             
             Spacer()
             
+            let status = subscriptionStatus
             HStack(spacing: 4) {
-                Circle().fill(Color.green).frame(width: 6, height: 6)
-                Text("Suscripción activa")
+                Circle().fill(status.color).frame(width: 6, height: 6)
+                Text(status.label)
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(status.color)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Color.green.opacity(0.1), in: Capsule())
-            .overlay(Capsule().stroke(Color.green.opacity(0.3), lineWidth: 1))
+            .background(status.color.opacity(0.1), in: Capsule())
+            .overlay(Capsule().stroke(status.color.opacity(0.3), lineWidth: 1))
         }
         .padding()
         .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
         
-        // Expiration date banner below
-        HStack {
-            Image(systemName: "calendar")
-                .foregroundStyle(MoonPlaceTheme.accentBlue)
-            Text("Vence: " + expirationText)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white)
-            Spacer()
+        // Expiration date + days remaining
+        if let expiresAt = auth.expiresAt {
+            HStack {
+                Image(systemName: "calendar")
+                    .foregroundStyle(MoonPlaceTheme.accentBlue)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Vence: " + formattedDate(expiresAt))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                    if let days = daysRemaining {
+                        Text("Quedan \(days) día\(days == 1 ? "" : "s")")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.7))
+                    } else {
+                        Text("Suscripción vencida")
+                            .font(.caption)
+                            .foregroundStyle(.red.opacity(0.8))
+                    }
+                }
+                Spacer()
+            }
+            .padding()
+            .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
         }
-        .padding()
-        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
     }
 
-    private var expirationText: String {
-        guard let expiresAt = auth.expiresAt else { return "Sin vencimiento" }
+    private func formattedDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "es_ES")
         formatter.dateFormat = "d MMM yyyy"
-        return formatter.string(from: expiresAt)
+        return formatter.string(from: date)
+    }
+}
+
+
+/// Compact user + expiry block shown at the bottom of the control panel.
+private struct MoonPlaceControlPanelUserBadge: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+
+    private var daysRemaining: Int? {
+        guard let expiresAt = auth.expiresAt, expiresAt > Date() else { return nil }
+        return Calendar.current.dateComponents([.day], from: Date(), to: expiresAt).day
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.title2)
+                .foregroundStyle(MoonPlaceTheme.accentBlue)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(auth.username.isEmpty ? "Usuario" : auth.username)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                if let expiresAt = auth.expiresAt {
+                    let fmt = DateFormatter()
+                    let _ = { fmt.locale = Locale(identifier: "es_ES"); fmt.dateFormat = "d MMM yyyy" }()
+                    Text("Vence: \(fmt.string(from: expiresAt))")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+
+            Spacer()
+
+            if let days = daysRemaining {
+                VStack(spacing: 0) {
+                    Text("\(days)")
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .foregroundStyle(MoonPlaceTheme.accentBlue)
+                    Text(days == 1 ? "día" : "días")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            } else if auth.expiresAt != nil {
+                Text("Vencida")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(14)
+        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(MoonPlaceTheme.accentBlue.opacity(0.3), lineWidth: 1))
     }
 }
 
