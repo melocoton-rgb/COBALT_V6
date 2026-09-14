@@ -32,7 +32,9 @@ jobs:
       - name: Package unsigned IPA
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$RUNNER_TEMP/3105.xcarchive/Products/Applications/3105.app" "$RUNNER_TEMP/Payload/"
+          APP_PATH=$(find "$RUNNER_TEMP/3105.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          echo "Packaging: $APP_PATH"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           mkdir -p dist
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
             "$RUNNER_TEMP/Payload" "dist/COBALT_V2.ipa"
