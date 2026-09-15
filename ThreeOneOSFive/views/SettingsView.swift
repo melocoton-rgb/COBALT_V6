@@ -106,7 +106,7 @@ struct SettingsView: View {
                     creditsRow(
                         name: "GitHub",
                         role: language.text("social.github_role"),
-                        url: "https://github.com/YangJiiii/3105"
+                        url: "https://github.com/EnyellValdez/COBALT_v2"
                     )
                     creditsRow(
                         name: "Cộng Đồng IOSVN",
@@ -117,9 +117,9 @@ struct SettingsView: View {
 
                 Section(language.text("settings.credits")) {
                     creditsRow(
-                        name: "YangJiii",
+                        name: "Enyell Dev",
                         role: language.text("credit.yangjiii"),
-                        url: "https://x.com/duongduong0908"
+                        url: "https://github.com/EnyellValdez"
                     )
                     creditsRow(
                         name: "0xjohnnydev",
