@@ -357,8 +357,8 @@
 			);
 			dependencies = (
 			);
-			name = 3105;
-			productName = 3105;
+			name = "COBALT V2";
+			productName = "COBALT V2";
 			productReference = 3105A010;
 			productType = "com.apple.product-type.application";
 		};

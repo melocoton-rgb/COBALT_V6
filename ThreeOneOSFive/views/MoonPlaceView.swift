@@ -128,6 +128,7 @@ public struct MoonPlaceView: View {
     @State private var workingOptionID: String?
     @State private var message: String?
     @State private var showAdvanced = false
+    @State private var showPanelSettings = false
 
     public init() {}
 
@@ -150,7 +151,7 @@ public struct MoonPlaceView: View {
                     isBusy: patchStore.isBusy,
                     workingOptionID: workingOptionID,
                     onBack: { selectedMode = nil },
-                    onLogout: { auth.logout(); selectedMode = nil },
+                    onSettings: { showPanelSettings = true },
                     onToggle: toggle
                 )
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -163,6 +164,14 @@ public struct MoonPlaceView: View {
         }
         .sheet(isPresented: $showAdvanced) {
             PatchProjectsView()
+        }
+        .sheet(isPresented: $showPanelSettings) {
+            MoonPlacePanelSettingsView(
+                auth: auth,
+                onExitPanel: { showPanelSettings = false; selectedMode = nil },
+                onLogout: { showPanelSettings = false; auth.logout(); selectedMode = nil },
+                onImportPatches: { showPanelSettings = false; showAdvanced = true }
+            )
         }
         .alert("COBALT", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
@@ -407,7 +416,7 @@ private struct MoonPlaceSelectorView: View {
     let isBusy: Bool
     let workingOptionID: String?
     let onBack: () -> Void
-    let onLogout: () -> Void
+    let onSettings: () -> Void
     let onToggle: (MoonPlacePatchOption) -> Void
 
     var body: some View {
@@ -434,7 +443,7 @@ private struct MoonPlaceSelectorView: View {
                             .tracking(2)
                     }
                     Spacer()
-                    Button(action: onLogout) { 
+                    Button(action: onSettings) { 
                         Image(systemName: "gearshape.fill")
                             .font(.title3)
                             .frame(width: 44, height: 44)
@@ -757,5 +766,173 @@ private struct MoonPlacePrimaryButton: ButtonStyle {
             .moonGlow(MoonPlaceTheme.accentBlue, radius: configuration.isPressed ? 12 : 8)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.3), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Panel Settings Sheet
+
+private struct MoonPlacePanelSettingsView: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
+    let onExitPanel: () -> Void
+    let onLogout: () -> Void
+    let onImportPatches: () -> Void
+
+    var body: some View {
+        ZStack {
+            // Background
+            LinearGradient(
+                colors: [Color(red: 0.02, green: 0.05, blue: 0.12), Color(red: 0.01, green: 0.02, blue: 0.06)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ).ignoresSafeArea()
+            RadialGradient(colors: [Color.blue.opacity(0.25), Color.clear], center: .topLeading, startRadius: 0, endRadius: 250).ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // Handle
+                Capsule()
+                    .fill(Color.white.opacity(0.2))
+                    .frame(width: 40, height: 4)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
+
+                ScrollView {
+                    VStack(spacing: 20) {
+
+                        // Header
+                        VStack(spacing: 8) {
+                            Image(systemName: "gearshape.2.fill")
+                                .font(.system(size: 36))
+                                .foregroundStyle(MoonPlaceTheme.accentBlue)
+                                .padding(16)
+                                .background(MoonPlaceTheme.accentBlue.opacity(0.12), in: Circle())
+
+                            Text("Ajustes del panel")
+                                .font(.system(size: 22, weight: .black, design: .rounded))
+                                .foregroundStyle(.white)
+
+                            // User info chip
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.fill")
+                                    .foregroundStyle(MoonPlaceTheme.accentBlue)
+                                Text(auth.username.isEmpty ? "Usuario" : auth.username)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                if let expiresAt = auth.expiresAt {
+                                    let days = Calendar.current.dateComponents([.day], from: Date(), to: expiresAt).day ?? 0
+                                    Text("· \(max(0, days)) días")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.6))
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.white.opacity(0.06), in: Capsule())
+                        }
+                        .padding(.bottom, 8)
+
+                        Divider().overlay(Color.white.opacity(0.1))
+
+                        // ACTION BUTTONS
+                        VStack(spacing: 12) {
+
+                            // Salir de la sección (back to profile picker)
+                            Button(action: onExitPanel) {
+                                HStack(spacing: 14) {
+                                    ZStack {
+                                        Circle().fill(MoonPlaceTheme.accentBlue.opacity(0.15)).frame(width: 44, height: 44)
+                                        Image(systemName: "arrow.left.circle.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(MoonPlaceTheme.accentBlue)
+                                    }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Salir de la sección")
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.white)
+                                        Text("Volver a la selección de perfil")
+                                            .font(.caption)
+                                            .foregroundStyle(.white.opacity(0.6))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.white.opacity(0.3))
+                                }
+                                .padding(16)
+                                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(MoonPlaceTheme.accentBlue.opacity(0.3), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+
+                            // Importar parches
+                            Button(action: onImportPatches) {
+                                HStack(spacing: 14) {
+                                    ZStack {
+                                        Circle().fill(Color.purple.opacity(0.15)).frame(width: 44, height: 44)
+                                        Image(systemName: "square.and.arrow.down.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(Color.purple)
+                                    }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Importar parches")
+                                            .font(.body.weight(.bold))
+                                            .foregroundStyle(.white)
+                                        Text("Administrar paquetes .3105")
+                                            .font(.caption)
+                                            .foregroundStyle(.white.opacity(0.6))
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(.white.opacity(0.3))
+                                }
+                                .padding(16)
+                                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.purple.opacity(0.3), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Divider().overlay(Color.white.opacity(0.08))
+
+                        // DANGER ZONE
+                        Button(action: onLogout) {
+                            HStack(spacing: 14) {
+                                ZStack {
+                                    Circle().fill(Color.red.opacity(0.15)).frame(width: 44, height: 44)
+                                    Image(systemName: "rectangle.portrait.and.arrow.right.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(Color.red)
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Cerrar sesión")
+                                        .font(.body.weight(.bold))
+                                        .foregroundStyle(Color.red)
+                                    Text("Elimina la sesión guardada")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.red.opacity(0.7))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Color.red.opacity(0.4))
+                            }
+                            .padding(16)
+                            .background(Color.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.red.opacity(0.3), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
+                        // Footer version
+                        Text("COBALT V2 · Versión 2.0")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.3))
+                            .padding(.top, 8)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 40)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.hidden)
     }
 }
