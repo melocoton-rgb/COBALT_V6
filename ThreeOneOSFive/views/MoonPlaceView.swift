@@ -11,39 +11,48 @@ private enum MoonPlaceMode: String, CaseIterable, Identifiable {
     }
 }
 
-private struct MoonPlacePatchOption: Identifiable {
+private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
+    case aimbot = "Aimbot"
+    case hologramas = "Hologramas"
+    case hologramaPersonaje = "Holograma PJ"
+    var id: String { rawValue }
+}
+
+private struct MoonPlacePatchConfig: Identifiable {
     let id: String
-    let title: String
-    let aliases: [String]
-    let excludedAliases: [String]
+    let nombre: String
+    let categoria: MoonPlaceCategory
+    let archivo: String
+    let icon: String
     let mode: MoonPlaceMode
 
     func matches(_ item: PatchLibraryItem) -> Bool {
-        let name = item.packageURL.deletingPathExtension().lastPathComponent
-        return aliases.contains { name.localizedCaseInsensitiveContains($0) }
-            && !excludedAliases.contains { name.localizedCaseInsensitiveContains($0) }
+        return item.packageURL.lastPathComponent.caseInsensitiveCompare(archivo) == .orderedSame
     }
 }
 
 private enum MoonPlaceCatalog {
-    static let doloresOptions: [MoonPlacePatchOption] = [
-        .init(id: "v1f-dolor-cabeza", title: "Dolor cabeza", aliases: ["DOLOR CABEZA - ANTENA FFTH", "CABEZA ANTENA FFTH", "CABEZA SN"], excludedAliases: [], mode: .v1f),
-        .init(id: "v1f-dolor-cuello", title: "Dolor cuello", aliases: ["CUELLO DUMMY V1"], excludedAliases: [], mode: .v1f),
-        .init(id: "v1f-dolor-pecho", title: "Dolor pecho", aliases: ["PECHO DUMMY V1"], excludedAliases: [], mode: .v1f),
+    static let patches: [MoonPlacePatchConfig] = [
+        // FREE FIRE TH
+        .init(id: "v1f-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v2fx-dolor-cabeza", title: "Dolor cabeza", aliases: ["AIMBOT MOON CABEZA", "CABEZA SN"], excludedAliases: [], mode: .v2fx),
-        .init(id: "v2fx-dolor-cuello", title: "Dolor cuello", aliases: ["CUELLO DUMMY V2"], excludedAliases: [], mode: .v2fx),
-        .init(id: "v2fx-dolor-pecho", title: "Dolor pecho", aliases: ["PECHO DUMMY V2"], excludedAliases: [], mode: .v2fx)
-    ]
-    
-    static let hachesOptions: [MoonPlacePatchOption] = [
-        .init(id: "v1f-h-verde", title: "H verde", aliases: ["H VERDE DUMMY V1"], excludedAliases: [], mode: .v1f),
-        .init(id: "v1f-h-rojo", title: "H rojo", aliases: ["H ROJO DUMMY V1"], excludedAliases: [], mode: .v1f),
-        .init(id: "v1f-h-pj", title: "H Pj", aliases: ["H PJ DUMMY V1"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
-        .init(id: "v2fx-h-verde", title: "H verde", aliases: ["H VERDE DUMMY V2"], excludedAliases: [], mode: .v2fx),
-        .init(id: "v2fx-h-rojo", title: "H rojo", aliases: ["H ROJO DUMMY V2"], excludedAliases: [], mode: .v2fx),
-        .init(id: "v2fx-h-pj", title: "H Pj", aliases: ["H PJ DUMMY V2"], excludedAliases: [], mode: .v2fx)
+        .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
+        
+        // FREE FIRE MAX
+        .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cuello-sa", nombre: "Aimbot cuello (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-drag-sa", nombre: "Aimbot drag (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        
+        .init(id: "v2fx-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx)
     ]
 }
 
@@ -124,7 +133,7 @@ public struct MoonPlaceView: View {
     @StateObject private var auth = MoonPlaceAuthStore()
     @State private var selectedMode: MoonPlaceMode?
     
-    @State private var selectedOption: MoonPlacePatchOption?
+    @State private var selectedOption: MoonPlacePatchConfig?
     @State private var workingOptionID: String?
     @State private var message: String?
     @State private var showAdvanced = false
@@ -145,8 +154,6 @@ public struct MoonPlaceView: View {
                 MoonPlaceSelectorView(
                     auth: auth,
                     mode: selectedMode!,
-                    doloresOptions: MoonPlaceCatalog.doloresOptions.filter { $0.mode == selectedMode! },
-                    hachesOptions: MoonPlaceCatalog.hachesOptions.filter { $0.mode == selectedMode! },
                     items: patchStore.items,
                     isBusy: patchStore.isBusy,
                     workingOptionID: workingOptionID,
@@ -180,11 +187,11 @@ public struct MoonPlaceView: View {
         }
     }
 
-    private func matchingItem(for option: MoonPlacePatchOption) -> PatchLibraryItem? {
+    private func matchingItem(for option: MoonPlacePatchConfig) -> PatchLibraryItem? {
         patchStore.items.first(where: option.matches)
     }
 
-    private func toggle(_ option: MoonPlacePatchOption) {
+    private func toggle(_ option: MoonPlacePatchConfig) {
         guard let item = matchingItem(for: option), let project = item.project else {
             message = "Import the matching .3105 package in Advanced Patches before using this option."
             return
@@ -410,14 +417,14 @@ private struct MoonPlaceModeView: View {
 private struct MoonPlaceSelectorView: View {
     @ObservedObject var auth: MoonPlaceAuthStore
     let mode: MoonPlaceMode
-    let doloresOptions: [MoonPlacePatchOption]
-    let hachesOptions: [MoonPlacePatchOption]
     let items: [PatchLibraryItem]
     let isBusy: Bool
     let workingOptionID: String?
     let onBack: () -> Void
     let onSettings: () -> Void
-    let onToggle: (MoonPlacePatchOption) -> Void
+    let onToggle: (MoonPlacePatchConfig) -> Void
+
+    @State private var activeTab: MoonPlaceCategory = .aimbot
 
     var body: some View {
         ScrollView {
@@ -475,49 +482,52 @@ private struct MoonPlaceSelectorView: View {
                     Spacer()
                 }
                 .padding(.vertical, 8)
-                .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.2)), alignment: .bottom)
-                .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.2)), alignment: .top)
 
-                VStack(spacing: 32) {
-                    // DOLORES Section
-                    VStack(spacing: 16) {
-                        HStack {
-                            Text("DOLORES")
+                // Custom Tab Bar
+                HStack(spacing: 0) {
+                    ForEach(MoonPlaceCategory.allCases) { tab in
+                        Button {
+                            let impact = UIImpactFeedbackGenerator(style: .light)
+                            impact.impactOccurred()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                activeTab = tab
+                            }
+                        } label: {
+                            Text(tab.rawValue)
                                 .font(.caption.weight(.bold))
-                                .foregroundStyle(.white.opacity(0.8))
-                                .tracking(1)
-                            Spacer()
+                                .foregroundStyle(activeTab == tab ? .white : .white.opacity(0.7))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(activeTab == tab ? MoonPlaceTheme.accentBlue : Color.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
-                        .overlay(Rectangle().frame(height: 1).foregroundColor(MoonPlaceTheme.accentBlue.opacity(0.5)), alignment: .bottom)
-                        .padding(.bottom, 8)
-                        
-                        ForEach(doloresOptions) { option in
-                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, sectionIcon: "scope", onToggle: onToggle)
-                        }
+                        .buttonStyle(.plain)
                     }
-                    
-                    // HACHES Section
-                    VStack(spacing: 16) {
-                        HStack {
-                            Text("HACHES")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.white.opacity(0.8))
-                                .tracking(1)
-                            Spacer()
-                        }
-                        .overlay(Rectangle().frame(height: 1).foregroundColor(Color(red: 0.0, green: 0.7, blue: 0.4).opacity(0.6)), alignment: .bottom)
-                        .padding(.bottom, 8)
-                        
-                        ForEach(hachesOptions) { option in
-                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, sectionIcon: "eye.circle.fill", onToggle: onToggle)
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+
+                // List of options for the active tab
+                VStack(spacing: 12) {
+                    let visibleOptions = MoonPlaceCatalog.patches.filter { $0.mode == mode && $0.categoria == activeTab }
+                    if visibleOptions.isEmpty {
+                        Text("No hay opciones disponibles")
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.5))
+                            .padding()
+                    } else {
+                        ForEach(visibleOptions) { option in
+                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
                         }
                     }
                 }
-                .padding(.top, 16)
 
                 // User info block at the bottom
                 MoonPlaceControlPanelUserBadge(auth: auth)
-                    .padding(.top, 8)
+                    .padding(.top, 16)
             }
             .padding(24)
         }
@@ -525,28 +535,26 @@ private struct MoonPlaceSelectorView: View {
 }
 
 private struct MoonPlaceToggleRow: View {
-    let option: MoonPlacePatchOption
+    let option: MoonPlacePatchConfig
     let items: [PatchLibraryItem]
     let workingOptionID: String?
     let isBusy: Bool
-    let sectionIcon: String
-    let onToggle: (MoonPlacePatchOption) -> Void
+    let onToggle: (MoonPlacePatchConfig) -> Void
     
     var body: some View {
         let item = items.first(where: option.matches)
         let isApplied = item != nil && DevicePatchService.latestReceipt(projectID: item!.id) != nil
-        let iconColor = sectionIcon == "scope" ? MoonPlaceTheme.accentBlue : Color(red: 0.0, green: 0.7, blue: 0.4)
         
-        HStack(spacing: 20) {
-            Image(systemName: sectionIcon)
+        HStack(spacing: 16) {
+            Image(systemName: option.icon)
                 .font(.title2)
-                .foregroundStyle(iconColor)
+                .foregroundStyle(MoonPlaceTheme.accentBlue)
+                .frame(width: 28, alignment: .leading)
             
-            Text(option.title)
-                .font(.body)
+            Text(option.nombre)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
-            
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             
             Button {
                 let impact = UIImpactFeedbackGenerator(style: isApplied ? .soft : .medium)
@@ -570,13 +578,14 @@ private struct MoonPlaceToggleRow: View {
             .disabled(isBusy || workingOptionID != nil)
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 4)
-        .overlay(Rectangle().frame(height: 1).foregroundColor(.white.opacity(0.1)), alignment: .bottom)
+        .padding(16)
+        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1), lineWidth: 1))
     }
 }
 
 private struct MoonPlacePatchInfoView: View {
-    let option: MoonPlacePatchOption
+    let option: MoonPlacePatchConfig
     let item: PatchLibraryItem?
 
     var body: some View {
@@ -588,7 +597,7 @@ private struct MoonPlacePatchInfoView: View {
                 .clipShape(Circle())
                 .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
 
-            Text(option.title).font(.title2.bold())
+            Text(option.nombre).font(.title2.bold())
             Text(item?.packageURL.lastPathComponent ?? "Package not loaded")
                 .font(.caption)
                 .multilineTextAlignment(.center)

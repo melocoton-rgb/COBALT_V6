@@ -26,9 +26,9 @@ struct ThreeOneOSFiveApp: App {
         guard let destRoot = try? PatchProjectLibrary.packageRootURL() else { return }
         
         let fileManager = FileManager.default
-        guard let urls = try? fileManager.contentsOfDirectory(at: bundlePatchesURL, includingPropertiesForKeys: nil) else { return }
+        guard let enumerator = fileManager.enumerator(at: bundlePatchesURL, includingPropertiesForKeys: nil) else { return }
         
-        for url in urls where url.pathExtension.lowercased() == "3105" {
+        for case let url as URL in enumerator where url.pathExtension.lowercased() == "3105" {
             let destURL = destRoot.appendingPathComponent(url.lastPathComponent)
             if !fileManager.fileExists(atPath: destURL.path) {
                 try? fileManager.copyItem(at: url, to: destURL)

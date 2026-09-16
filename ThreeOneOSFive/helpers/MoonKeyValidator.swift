@@ -15,6 +15,7 @@ enum MoonKeyValidator {
     enum KeyError: LocalizedError {
         case notFound
         case banned
+        case maintenance
         case expired
         case wrongDevice
         case networkError
@@ -22,12 +23,13 @@ enum MoonKeyValidator {
 
         var errorDescription: String? {
             switch self {
-            case .notFound:        return "License key not found. Check the key and try again."
-            case .banned:          return "This license key has been banned."
-            case .expired:         return "Your license key has expired."
-            case .wrongDevice:     return "This key is registered on another device."
-            case .networkError:    return "Could not connect to the license server."
-            case .invalidResponse: return "Unexpected response from the license server."
+            case .notFound:        return "Llave incorrecta o no encontrada."
+            case .banned:          return "Tu licencia ha sido suspendida."
+            case .maintenance:     return "MANTENIMIENTO, POR FAVOR ESPERE."
+            case .expired:         return "Tu licencia ha vencido. Por favor, renuévala."
+            case .wrongDevice:     return "Esta licencia pertenece a otro dispositivo."
+            case .networkError:    return "Error de red al verificar la licencia."
+            case .invalidResponse: return "Error del servidor de licencias."
             }
         }
     }
@@ -75,8 +77,17 @@ enum MoonKeyValidator {
             throw KeyError.networkError
         }
 
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw KeyError.networkError
+        }
+        
+        // El panel de admin de Firebase bloquea el acceso (403 Permission Denied)
+        // cuando el mantenimiento está activo a través de sus Reglas de Seguridad.
+        if httpResponse.statusCode == 403 {
+            throw KeyError.maintenance
+        }
+
+        guard (200..<300).contains(httpResponse.statusCode) else {
             throw KeyError.networkError
         }
 
@@ -90,9 +101,12 @@ enum MoonKeyValidator {
 
         // Check status
         if let statusField = fields["status"] as? [String: Any],
-           let status = statusField["stringValue"] as? String,
-           status == "banned" {
-            throw KeyError.banned
+           let status = statusField["stringValue"] as? String {
+            if status.lowercased() == "banned" {
+                throw KeyError.banned
+            } else if status.lowercased() == "mantenimiento" || status.lowercased() == "maintenance" {
+                throw KeyError.maintenance
+            }
         }
 
         // Check expiration
