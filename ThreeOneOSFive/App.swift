@@ -17,7 +17,24 @@ struct ThreeOneOSFiveApp: App {
 
     init() {
         setupLogCapture()
+        copyBundledPatches()
         log("app: COBALT V2 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+    }
+
+    private func copyBundledPatches() {
+        guard let bundlePatchesURL = Bundle.main.url(forResource: "Parches_Incluidos", withExtension: nil) else { return }
+        guard let destRoot = try? PatchProjectLibrary.packageRootURL() else { return }
+        
+        let fileManager = FileManager.default
+        guard let urls = try? fileManager.contentsOfDirectory(at: bundlePatchesURL, includingPropertiesForKeys: nil) else { return }
+        
+        for url in urls where url.pathExtension.lowercased() == "3105" {
+            let destURL = destRoot.appendingPathComponent(url.lastPathComponent)
+            if !fileManager.fileExists(atPath: destURL.path) {
+                try? fileManager.copyItem(at: url, to: destURL)
+                log("app: copied bundled patch \(url.lastPathComponent)")
+            }
+        }
     }
 
     private var language: AppLanguage {

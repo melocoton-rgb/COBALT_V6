@@ -27,7 +27,7 @@ private struct MoonPlacePatchOption: Identifiable {
 
 private enum MoonPlaceCatalog {
     static let doloresOptions: [MoonPlacePatchOption] = [
-        .init(id: "v1f-dolor-cabeza", title: "Dolor cabeza", aliases: ["CABEZA ANTENA FFTH", "CABEZA SN"], excludedAliases: [], mode: .v1f),
+        .init(id: "v1f-dolor-cabeza", title: "Dolor cabeza", aliases: ["DOLOR CABEZA - ANTENA FFTH", "CABEZA ANTENA FFTH", "CABEZA SN"], excludedAliases: [], mode: .v1f),
         .init(id: "v1f-dolor-cuello", title: "Dolor cuello", aliases: ["CUELLO DUMMY V1"], excludedAliases: [], mode: .v1f),
         .init(id: "v1f-dolor-pecho", title: "Dolor pecho", aliases: ["PECHO DUMMY V1"], excludedAliases: [], mode: .v1f),
         

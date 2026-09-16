@@ -33,6 +33,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/Payload"
           APP_PATH=$(find "$RUNNER_TEMP/3105.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          
+          if [ -d "Parches_Incluidos" ]; then
+            echo "Injecting Parches_Incluidos into the app bundle..."
+            cp -R "Parches_Incluidos" "$APP_PATH/Parches_Incluidos"
+          fi
+          
           echo "Packaging: $APP_PATH"
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           mkdir -p dist
