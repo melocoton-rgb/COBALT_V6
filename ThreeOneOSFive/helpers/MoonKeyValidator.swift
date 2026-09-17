@@ -8,7 +8,7 @@ enum MoonKeyValidator {
     // MARK: - Configuration
 
     private static let firebaseApiKey = "AIzaSyADR8MgW6mknGWDBlZYXO3QpdNLAQDeiDY"
-    private static let cloudFunctionURL = "https://TU_PANEL_ADMIN.netlify.app/.netlify/functions/validateLicense"
+    private static let cloudFunctionURL = "https://adminenyellalex.netlify.app/.netlify/functions/validateLicense"
 
     // MARK: - Error
 
