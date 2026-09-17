@@ -75,6 +75,10 @@ private final class MoonPlaceAuthStore: ObservableObject {
     @Published var expiresAt: Date?
     @Published var errorMessage: String?
     @Published var isWorking = false
+    /// UID del documento en Firestore (= el ID real del doc de licencia).
+    /// Se obtiene del JWT del custom token y se usa en checkAccess() para
+    /// construir el path correcto a /keys/{uid}.
+    private var firestoreDocUID: String = ""
 
     private let client: any MoonPlaceSessionBackend
 
@@ -111,12 +115,33 @@ private final class MoonPlaceAuthStore: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             do {
-                apply(try await client.login(username: "user", password: "password", key: key))
+                let result = try await client.login(username: "user", password: "password", key: key)
+                // Extraer el UID del ID Token guardado en el Keychain (sub claim del JWT)
+                // El UID es el ID del documento en Firestore, no el username de display.
+                if let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: result.username) {
+                    self.firestoreDocUID = Self.extractUID(from: idToken) ?? result.username
+                }
+                apply(result)
             } catch {
                 isWorking = false
                 errorMessage = error.localizedDescription
             }
         }
+    }
+
+    /// Extrae el `sub` (UID de Firebase) del payload de un JWT.
+    private static func extractUID(from jwt: String) -> String? {
+        let segments = jwt.split(separator: ".")
+        guard segments.count == 3 else { return nil }
+        var base64 = String(segments[1])
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        while base64.count % 4 != 0 { base64.append("=") }
+        guard let data = Data(base64Encoded: base64),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let uid = obj["user_id"] as? String ?? obj["sub"] as? String
+        else { return nil }
+        return uid
     }
 
     private func apply(_ result: MoonPlaceAuthenticationResult) {
@@ -137,32 +162,47 @@ private final class MoonPlaceAuthStore: ObservableObject {
         isRestoring = false
     }
 
-    /// Real-time access check using the ID token against Firestore
+    /// Verificación en tiempo real contra Firestore usando el ID Token del cliente.
+    /// Usa el UID real del documento (no el username de display) para el path.
     func checkAccess() async throws {
-        // Obtenemos el ID Token
+        // Usamos el UID del documento; si por alguna razón no está guardado,
+        // intentamos extraerlo del token almacenado.
+        let uid: String
+        if !firestoreDocUID.isEmpty {
+            uid = firestoreDocUID
+        } else if let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username),
+                  let extracted = Self.extractUID(from: idToken) {
+            uid = extracted
+            firestoreDocUID = extracted
+        } else {
+            throw MoonKeyValidator.KeyError.networkError
+        }
+
         guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else {
             throw MoonKeyValidator.KeyError.networkError
         }
 
-        // 1. Consultar el documento de la llave en Firestore
-        let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/keys/\(username)")!
+        // Consultar el documento de la llave usando el UID real del documento
+        guard let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/keys/\(uid)") else {
+            throw MoonKeyValidator.KeyError.networkError
+        }
         var request = URLRequest(url: docURL)
         request.httpMethod = "GET"
         request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 10
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        
+
         guard let httpResponse = response as? HTTPURLResponse else {
             throw MoonKeyValidator.KeyError.networkError
         }
 
-        if httpResponse.statusCode == 403 {
-            // Firestore rules block the read (e.g. Maintenance Mode or revoked token)
-            throw MoonKeyValidator.KeyError.maintenance
-        }
-
-        if httpResponse.statusCode == 404 {
-            throw MoonKeyValidator.KeyError.banned // Key deleted
+        switch httpResponse.statusCode {
+        case 200: break
+        case 403: throw MoonKeyValidator.KeyError.maintenance // Reglas bloquean: mantenimiento o token inválido
+        case 401: throw MoonKeyValidator.KeyError.networkError
+        case 404: throw MoonKeyValidator.KeyError.banned      // Llave eliminada del sistema
+        default:  throw MoonKeyValidator.KeyError.networkError
         }
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -170,23 +210,21 @@ private final class MoonPlaceAuthStore: ObservableObject {
             throw MoonKeyValidator.KeyError.invalidResponse
         }
 
-        // 2. Comprobar estado baneado
+        // Verificar estado baneado
         if let statusField = fields["status"] as? [String: Any],
-           let status = statusField["stringValue"] as? String {
-            if status.lowercased() == "banned" {
-                throw MoonKeyValidator.KeyError.banned
-            }
+           let status = statusField["stringValue"] as? String,
+           status.lowercased() == "banned" {
+            throw MoonKeyValidator.KeyError.banned
         }
 
-        // 3. Comprobar expiración en tiempo real
+        // Verificar expiración en tiempo real
         if let expField = fields["expires_at"] as? [String: Any],
            let expStr = expField["timestampValue"] as? String {
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let expDate = formatter.date(from: expStr) ?? ISO8601DateFormatter().date(from: expStr) {
-                if expDate < Date() {
-                    throw MoonKeyValidator.KeyError.expired
-                }
+            if let expDate = formatter.date(from: expStr) ?? ISO8601DateFormatter().date(from: expStr),
+               expDate < Date() {
+                throw MoonKeyValidator.KeyError.expired
             }
         }
     }
