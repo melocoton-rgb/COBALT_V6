@@ -35,9 +35,16 @@ private enum MoonPlaceCatalog {
     static let patches: [MoonPlacePatchConfig] = [
         // FREE FIRE TH
         .init(id: "v1f-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        
         .init(id: "v1f-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cuello-sa", nombre: "Aimbot cuello (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        
         .init(id: "v1f-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-drag-sa", nombre: "Aimbot drag (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        
         .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-pecho-sa", nombre: "Aimbot pecho (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
         
         .init(id: "v1f-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
@@ -46,10 +53,13 @@ private enum MoonPlaceCatalog {
         // FREE FIRE MAX
         .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         .init(id: "v2fx-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        
         .init(id: "v2fx-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         .init(id: "v2fx-aimbot-cuello-sa", nombre: "Aimbot cuello (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        
         .init(id: "v2fx-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         .init(id: "v2fx-aimbot-drag-sa", nombre: "Aimbot drag (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        
         .init(id: "v2fx-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
         .init(id: "v2fx-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx)

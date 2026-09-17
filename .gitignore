@@ -42,3 +42,6 @@ DerivedData/
 *.tmp
 *.swp
 *~
+
+# Admin Panel
+admin-panel/
