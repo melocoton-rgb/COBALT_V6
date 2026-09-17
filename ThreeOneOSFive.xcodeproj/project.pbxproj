@@ -183,7 +183,7 @@
 		C0B417A006 /* FirebaseAuthenticationClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/FirebaseAuthenticationClient.swift; sourceTree = "<group>"; };
 		C0B417A007 /* KeyAuthConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/KeyAuthConfiguration.swift; sourceTree = "<group>"; };
 		C0B417A008 /* MoonKeyValidator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/MoonKeyValidator.swift; sourceTree = "<group>"; };
-		C0B417A009 /* DiagnosticTelemetry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/DiagnosticTelemetry.swift; sourceTree = "<group>"; };
+		C0B417A009 /* DiagnosticTelemetry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DiagnosticTelemetry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
