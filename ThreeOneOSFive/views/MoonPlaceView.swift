@@ -157,7 +157,7 @@ public struct MoonPlaceView: View {
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else if !MoonKeyValidator.verifySecuritySeal() {
                 // TRAMPA VISUAL: Si forzaron el login pero no hay sello, no dibujamos la UI y provocamos un Crash
-                Color.clear.onAppear { fatalError("Tampered authentication state") }
+                Color.clear.onAppear { fatalError() }
             } else if selectedMode == nil {
                 MoonPlaceModeView(auth: auth, selectedMode: $selectedMode)
                     .transition(.opacity)
@@ -193,13 +193,13 @@ public struct MoonPlaceView: View {
     private func toggle(_ option: MoonPlacePatchConfig) {
         // TRAMPA 1: Sello criptográfico
         guard MoonKeyValidator.verifySecuritySeal() else {
-            fatalError("Security verification failed")
+            fatalError()
         }
         
         // TRAMPA 2: Nombre de la app original
         let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
         guard displayName == "COBALT V3" else {
-            fatalError("Tampering detected")
+            fatalError()
         }
         
         guard let item = matchingItem(for: option), let project = item.project else {
