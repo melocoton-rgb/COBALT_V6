@@ -8,61 +8,34 @@ import AVFoundation
 private final class CobaltSoundEngine {
     static let shared = CobaltSoundEngine()
 
-    private let engine = AVAudioEngine()
-    private let playerNode = AVAudioPlayerNode()
+    private init() {}
 
-    private init() {
-        engine.attach(playerNode)
-        engine.connect(playerNode, to: engine.mainMixerNode, format: nil)
-        try? engine.start()
-    }
-
-    /// Tono de inicio: sweep ascendente de 2 pulsos cortos (boot beep).
+    /// Tono de inicio
     func playBoot() {
-        playTone(frequencies: [440, 660, 880], durations: [0.08, 0.08, 0.15],
-                 gaps: [0.05, 0.05], volume: 0.18)
+        // Tock sound
+        AudioServicesPlaySystemSound(1104)
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.prepare()
+        generator.impactOccurred()
     }
 
-    /// Sonido de progreso: tick suave de alta frecuencia.
+    /// Sonido de progreso
     func playTick() {
-        playTone(frequencies: [1800], durations: [0.04], gaps: [], volume: 0.08)
+        // Tink sound
+        AudioServicesPlaySystemSound(1103)
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.prepare()
+        generator.impactOccurred()
     }
 
-    /// Sonido de completado: acorde ascendente tipo "sistema listo".
+    /// Sonido de completado
     func playFinish() {
-        playTone(frequencies: [523, 659, 784, 1047], durations: [0.1, 0.1, 0.1, 0.3],
-                 gaps: [0.02, 0.02, 0.02], volume: 0.22)
-    }
-
-    private func playTone(frequencies: [Double], durations: [Double], gaps: [Double], volume: Float) {
-        let sampleRate: Double = 44100
-        var offset = 0
-
-        for (index, freq) in frequencies.enumerated() {
-            let dur = durations[index]
-            let frameCount = Int(sampleRate * dur)
-            let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)) else { continue }
-            buffer.frameLength = AVAudioFrameCount(frameCount)
-
-            let data = buffer.floatChannelData![0]
-            for i in 0 ..< frameCount {
-                let t = Double(i) / sampleRate
-                // Sine wave
-                var sample = sin(2.0 * .pi * freq * t)
-                // ADSR envelope
-                let attack  = min(t / 0.01, 1.0)
-                let release = max(0, 1.0 - (t - (dur - 0.03)) / 0.03)
-                sample *= min(attack, release)
-                data[i] = Float(sample) * volume
-            }
-
-            let gapFrames = index < gaps.count ? Int(sampleRate * gaps[index]) : 0
-            let scheduleAt = AVAudioFramePosition(offset)
-            playerNode.scheduleBuffer(buffer, at: AVAudioTime(sampleTime: scheduleAt, atRate: sampleRate), options: [])
-            offset += frameCount + gapFrames
-        }
-        if !playerNode.isPlaying { playerNode.play() }
+        // Success sound / haptic
+        let generator = UINotificationFeedbackGenerator()
+        generator.prepare()
+        generator.notificationOccurred(.success)
+        // Play system success sound (like Apple Pay)
+        AudioServicesPlaySystemSound(1407) // 1407 is usually a nice chime or 1057
     }
 }
 
