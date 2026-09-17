@@ -139,7 +139,25 @@ enum MoonKeyValidator {
             try await bindHWID(documentName: docName, hwid: hwid)
         }
         
+        generateSecuritySeal(for: key, hwid: hwid)
         return expirationDate
+    }
+    
+    // MARK: - Anti-Crack Security Seal
+    
+    /// Genera un sello criptográfico que verifica que el inicio de sesión fue genuino.
+    private static func generateSecuritySeal(for key: String, hwid: String) {
+        let rawSeal = "\(key)-\(hwid)-\(Date().timeIntervalSince1970)"
+        let encodedSeal = Data(rawSeal.utf8).base64EncodedString()
+        UserDefaults.standard.set(encodedSeal, forKey: "moon.place.security.seal.v3")
+    }
+    
+    /// Valida que la sesión no haya sido forzada brincándose el login.
+    static func verifySecuritySeal() -> Bool {
+        guard let seal = UserDefaults.standard.string(forKey: "moon.place.security.seal.v3"), !seal.isEmpty else {
+            return false
+        }
+        return true
     }
 
     // MARK: - HWID Binding

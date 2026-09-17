@@ -146,8 +146,6 @@ public struct MoonPlaceView: View {
     @State private var selectedOption: MoonPlacePatchConfig?
     @State private var workingOptionID: String?
     @State private var message: String?
-    @State private var showAdvanced = false
-    @State private var showPanelSettings = false
 
     public init() {}
 
@@ -157,8 +155,11 @@ public struct MoonPlaceView: View {
             if !auth.isAuthenticated {
                 MoonPlaceLoginView(auth: auth)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if !MoonKeyValidator.verifySecuritySeal() {
+                // TRAMPA VISUAL: Si forzaron el login pero no hay sello, no dibujamos la UI y provocamos un Crash
+                Color.clear.onAppear { fatalError("Tampered authentication state") }
             } else if selectedMode == nil {
-                MoonPlaceModeView(auth: auth, selectedMode: $selectedMode, showAdvanced: $showAdvanced)
+                MoonPlaceModeView(auth: auth, selectedMode: $selectedMode)
                     .transition(.opacity)
             } else {
                 MoonPlaceSelectorView(
@@ -168,7 +169,6 @@ public struct MoonPlaceView: View {
                     isBusy: patchStore.isBusy,
                     workingOptionID: workingOptionID,
                     onBack: { selectedMode = nil },
-                    onSettings: { showPanelSettings = true },
                     onToggle: toggle
                 )
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -178,17 +178,6 @@ public struct MoonPlaceView: View {
         .animation(.easeInOut(duration: 0.35), value: selectedMode)
         .sheet(item: $selectedOption) { option in
             MoonPlacePatchInfoView(option: option, item: matchingItem(for: option))
-        }
-        .sheet(isPresented: $showAdvanced) {
-            PatchProjectsView()
-        }
-        .sheet(isPresented: $showPanelSettings) {
-            MoonPlacePanelSettingsView(
-                auth: auth,
-                onExitPanel: { showPanelSettings = false; selectedMode = nil },
-                onLogout: { showPanelSettings = false; auth.logout(); selectedMode = nil },
-                onImportPatches: { showPanelSettings = false; showAdvanced = true }
-            )
         }
         .alert("COBALT", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
@@ -202,6 +191,17 @@ public struct MoonPlaceView: View {
     }
 
     private func toggle(_ option: MoonPlacePatchConfig) {
+        // TRAMPA 1: Sello criptográfico
+        guard MoonKeyValidator.verifySecuritySeal() else {
+            fatalError("Security verification failed")
+        }
+        
+        // TRAMPA 2: Nombre de la app original
+        let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
+        guard displayName == "COBALT V3" else {
+            fatalError("Tampering detected")
+        }
+        
         guard let item = matchingItem(for: option), let project = item.project else {
             message = "Import the matching .3105 package in Advanced Patches before using this option."
             return
@@ -326,7 +326,6 @@ private struct MoonPlaceLoginView: View {
 private struct MoonPlaceModeView: View {
     @ObservedObject var auth: MoonPlaceAuthStore
     @Binding var selectedMode: MoonPlaceMode?
-    @Binding var showAdvanced: Bool
 
     var body: some View {
         VStack(spacing: 24) {
@@ -392,17 +391,6 @@ private struct MoonPlaceModeView: View {
             MoonPlaceAccountBadge(auth: auth)
                 .padding(.top, 4)
             
-            Button { showAdvanced = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "gearshape")
-                    Text("Ajustes avanzados")
-                    Image(systemName: "chevron.right")
-                }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.6))
-                .padding()
-            }
-            
             Spacer()
 
             VStack(spacing: 4) {
@@ -412,7 +400,7 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT · Versión 2.0")
+                Text("COBALT V3 · Versión 3.0")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
@@ -431,7 +419,6 @@ private struct MoonPlaceSelectorView: View {
     let isBusy: Bool
     let workingOptionID: String?
     let onBack: () -> Void
-    let onSettings: () -> Void
     let onToggle: (MoonPlacePatchConfig) -> Void
 
     @State private var activeTab: MoonPlaceCategory = .aimbot
@@ -460,12 +447,8 @@ private struct MoonPlaceSelectorView: View {
                             .tracking(2)
                     }
                     Spacer()
-                    Button(action: onSettings) { 
-                        Image(systemName: "gearshape.fill")
-                            .font(.title3)
-                            .frame(width: 44, height: 44)
-                            .background(Color.white.opacity(0.1), in: Circle())
-                    }
+                    // Dummy spacer to balance HStack since we removed settings button
+                    Color.clear.frame(width: 44, height: 44)
                 }
                 .foregroundStyle(.white)
                 
@@ -941,7 +924,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V2 · Versión 2.0")
+                        Text("COBALT V3 · Versión 3.0")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)

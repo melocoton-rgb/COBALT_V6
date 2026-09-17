@@ -18,7 +18,17 @@ struct ThreeOneOSFiveApp: App {
     init() {
         setupLogCapture()
         copyBundledPatches()
-        log("app: COBALT V2 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        
+        // Anti-Debugging Trap
+        typealias PtraceType = @convention(c) (Int32, pid_t, Int32, Int32) -> Int32
+        if let handle = dlopen(nil, RTLD_NOW),
+           let ptracePtr = dlsym(handle, "ptrace") {
+            let ptrace = unsafeBitCast(ptracePtr, to: PtraceType.self)
+            let PT_DENY_ATTACH: Int32 = 31
+            _ = ptrace(PT_DENY_ATTACH, 0, 0, 0)
+        }
+        
+        log("app: COBALT V3 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private func copyBundledPatches() {

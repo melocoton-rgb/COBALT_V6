@@ -8,20 +8,24 @@ import Foundation
 /// the Identity Toolkit REST API directly, so no Firebase SDK package is
 /// required and the GitHub Actions build stays dependency-free.
 struct FirebaseConfiguration {
-    let apiKey: String
+    static var apiKey: String {
+        let encrypted: [UInt8] = [29, 21, 38, 61, 15, 37, 29, 24, 14, 100, 17, 59, 11, 106, 49, 55, 50, 27, 11, 24, 30, 48, 6, 5, 4, 19, 111, 13, 44, 56, 18, 16, 29, 13, 24, 57, 53, 24, 5]
+        let key: UInt8 = 0x5C
+        let decrypted = encrypted.map { $0 ^ key }
+        return String(bytes: decrypted, encoding: .utf8) ?? ""
+    }
     let syntheticEmailDomain: String
 
     static let moonPlace = FirebaseConfiguration(
-        apiKey: "AIzaSyADR8MgW6mknGWDBlZYXO3QpdNLAQDeiDY",
         syntheticEmailDomain: "moonexternal.app"
     )
 
     var isConfigured: Bool {
-        !apiKey.isEmpty
+        !FirebaseConfiguration.apiKey.isEmpty
     }
 
     func endpoint(_ action: String) -> URL {
-        URL(string: "https://identitytoolkit.googleapis.com/v1/\(action)?key=\(apiKey)")!
+        URL(string: "https://identitytoolkit.googleapis.com/v1/\(action)?key=\(FirebaseConfiguration.apiKey)")!
     }
 
     var refreshEndpoint: URL {

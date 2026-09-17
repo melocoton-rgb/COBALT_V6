@@ -15,7 +15,7 @@
 "common.finish" = "完成";
 
 "update.title" = "发现新版本";
-"update.message" = "COBALT V2 %@ 已发布于 GitHub。";
+"update.message" = "COBALT V3 %@ 已发布于 GitHub。";
 "update.agree" = "同意";
 "update.dismiss" = "不再显示";
 "patch.error.wrong_password" = "密码错误。";
@@ -41,7 +41,7 @@
 "onboarding.developer_beta" = "开发者 Beta %@";
 "onboarding.public_beta" = "公开 Beta %@";
 "onboarding.install_title" = "证书要求";
-"onboarding.install_message" = "COBALT V2 需要受支持的签名方式才能访问设备功能。";
+"onboarding.install_message" = "COBALT V3 需要受支持的签名方式才能访问设备功能。";
 "onboarding.install_ok" = "支持企业证书，包括 eSign 和类似的企业安装方式。";
 "onboarding.install_bad" = "不支持 SideStore、AltStore、3uTools 或 LiveContainer。";
 "onboarding.install_jailbreak" = "在 iOS 17 至 iOS 18.7.1 上，如果设备已越狱，3105 将无法运行。";

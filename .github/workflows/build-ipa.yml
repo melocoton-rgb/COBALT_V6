@@ -21,7 +21,7 @@ jobs:
         run: |
           xcodebuild archive \
             -project ThreeOneOSFive.xcodeproj \
-            -scheme "COBALT V2" \
+            -scheme "COBALT V3" \
             -configuration Release \
             -sdk iphoneos \
             -archivePath "$RUNNER_TEMP/3105.xcarchive" \
@@ -43,13 +43,13 @@ jobs:
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           mkdir -p dist
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/Payload" "dist/COBALT_V2.ipa"
+            "$RUNNER_TEMP/Payload" "dist/COBALT_V3.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: COBALT_V2-ipa
-          path: dist/COBALT_V2.ipa
+          name: COBALT_V3-ipa
+          path: dist/COBALT_V3.ipa
           if-no-files-found: error
 
       - name: Upload build log on failure
