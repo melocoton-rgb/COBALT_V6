@@ -91,6 +91,19 @@ private final class MoonPlaceAuthStore: ObservableObject {
         isRestoring = true
         Task { @MainActor [weak self] in
             guard let self = self else { return }
+            
+            // Si no hay sello de seguridad (ej. reinstaló la app y se borró UserDefaults),
+            // invalidamos la sesión restaurada del Keychain y forzamos a loguear de nuevo.
+            guard MoonKeyValidator.verifySecuritySeal() else {
+                self.client.signOut(username: self.username)
+                self.username = ""
+                self.phone = ""
+                self.expiresAt = nil
+                self.isAuthenticated = false
+                self.isRestoring = false
+                return
+            }
+
             if let restored = await self.client.restoreSession() {
                 self.username = restored.username
                 self.phone = restored.phone
