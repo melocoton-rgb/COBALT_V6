@@ -6,10 +6,12 @@ import AVFoundation
 /// Genera sonidos sintéticos PRO sin archivos de audio externos.
 /// Usa AVAudioEngine + sintetizador de tono puro con envolvente ADSR.
 private final class CobaltSoundEngine {
+    static let shared = CobaltSoundEngine()
+
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
 
-    init() {
+    private init() {
         engine.attach(playerNode)
         engine.connect(playerNode, to: engine.mainMixerNode, format: nil)
         try? engine.start()
@@ -102,7 +104,7 @@ struct CobaltSplashView: View {
     @State private var dotPhase: CGFloat = 0
 
     // Sound
-    private let sound = CobaltSoundEngine()
+    private let sound = CobaltSoundEngine.shared
 
     private let accent   = Color(hex: "#168BFF")
     private let accentLo = Color(hex: "#0D5FCC")
