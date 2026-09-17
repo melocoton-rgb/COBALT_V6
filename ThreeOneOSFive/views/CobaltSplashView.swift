@@ -1,180 +1,448 @@
 import SwiftUI
+import AVFoundation
+
+// MARK: - Sound Engine
+
+/// Genera sonidos sintéticos PRO sin archivos de audio externos.
+/// Usa AVAudioEngine + sintetizador de tono puro con envolvente ADSR.
+private final class CobaltSoundEngine {
+    private let engine = AVAudioEngine()
+    private let playerNode = AVAudioPlayerNode()
+
+    init() {
+        engine.attach(playerNode)
+        engine.connect(playerNode, to: engine.mainMixerNode, format: nil)
+        try? engine.start()
+    }
+
+    /// Tono de inicio: sweep ascendente de 2 pulsos cortos (boot beep).
+    func playBoot() {
+        playTone(frequencies: [440, 660, 880], durations: [0.08, 0.08, 0.15],
+                 gaps: [0.05, 0.05], volume: 0.18)
+    }
+
+    /// Sonido de progreso: tick suave de alta frecuencia.
+    func playTick() {
+        playTone(frequencies: [1800], durations: [0.04], gaps: [], volume: 0.08)
+    }
+
+    /// Sonido de completado: acorde ascendente tipo "sistema listo".
+    func playFinish() {
+        playTone(frequencies: [523, 659, 784, 1047], durations: [0.1, 0.1, 0.1, 0.3],
+                 gaps: [0.02, 0.02, 0.02], volume: 0.22)
+    }
+
+    private func playTone(frequencies: [Double], durations: [Double], gaps: [Double], volume: Float) {
+        let sampleRate: Double = 44100
+        var offset = 0
+
+        for (index, freq) in frequencies.enumerated() {
+            let dur = durations[index]
+            let frameCount = Int(sampleRate * dur)
+            let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frameCount)) else { continue }
+            buffer.frameLength = AVAudioFrameCount(frameCount)
+
+            let data = buffer.floatChannelData![0]
+            for i in 0 ..< frameCount {
+                let t = Double(i) / sampleRate
+                // Sine wave
+                var sample = sin(2.0 * .pi * freq * t)
+                // ADSR envelope
+                let attack  = min(t / 0.01, 1.0)
+                let release = max(0, 1.0 - (t - (dur - 0.03)) / 0.03)
+                sample *= min(attack, release)
+                data[i] = Float(sample) * volume
+            }
+
+            let gapFrames = index < gaps.count ? Int(sampleRate * gaps[index]) : 0
+            let scheduleAt = AVAudioFramePosition(offset)
+            playerNode.scheduleBuffer(buffer, at: AVAudioTime(sampleTime: scheduleAt, atRate: sampleRate), options: [])
+            offset += frameCount + gapFrames
+        }
+        if !playerNode.isPlaying { playerNode.play() }
+    }
+}
+
+// MARK: - Particle Model
+
+private struct SplashParticle: Identifiable {
+    let id = UUID()
+    var x: CGFloat
+    var y: CGFloat
+    let size: CGFloat
+    let speed: CGFloat
+    let opacity: Double
+    let colorIndex: Int
+}
+
+// MARK: - CobaltSplashView
 
 struct CobaltSplashView: View {
     @Binding var showSplash: Bool
-    
+
+    // Animation state
     @State private var phase = 0
-    @State private var outerRotation = 0.0
-    @State private var innerRotation = 0.0
-    @State private var dotOrbit = 0.0
+    @State private var scanY: CGFloat = -1
+    @State private var ring1Scale: CGFloat = 0.4
+    @State private var ring2Scale: CGFloat = 0.4
+    @State private var ring1Opacity: Double = 0
+    @State private var ring2Opacity: Double = 0
+    @State private var logoScale: CGFloat = 0.5
+    @State private var logoOpacity: Double = 0
+    @State private var glowPulse: Bool = false
+    @State private var titleOffset: CGFloat = 30
+    @State private var titleOpacity: Double = 0
     @State private var messageIndex = 0
-    @State private var progress = 0.0
-    
+    @State private var progress: CGFloat = 0
+    @State private var progressOpacity: Double = 0
+    @State private var hexOpacity: Double = 0
+    @State private var particles: [SplashParticle] = []
+    @State private var particleTimer: Timer?
+    @State private var dotPhase: CGFloat = 0
+
+    // Sound
+    private let sound = CobaltSoundEngine()
+
+    private let accent   = Color(hex: "#168BFF")
+    private let accentLo = Color(hex: "#0D5FCC")
+    private let bg       = Color(hex: "#08090B")
+
     private let messages = [
-        "INITIALIZING SYSTEM",
-        "LOADING USER DATA",
-        "VERIFYING ACCESS",
+        "INITIALIZING CORE",
+        "LOADING MODULES",
+        "VERIFYING LICENSE",
         "PREPARING COBALT",
         "SYSTEM READY"
     ]
-    
+
+    private let hexChars = Array("0123456789ABCDEF")
+
     var body: some View {
-        ZStack {
-            // Background
-            LinearGradient(
-                colors: [Color.black, MoonPlaceTheme.surface, Color.black],
-                startPoint: .top,
-                endPoint: .bottom
-            ).ignoresSafeArea()
-            
-            // Ambient glow
-            Circle()
-                .fill(MoonPlaceTheme.accentBlue)
-                .frame(width: 350, height: 350)
-                .blur(radius: 120)
-                .opacity(phase >= 1 ? 0.3 : 0)
-            
-            VStack(spacing: 60) {
-                
-                // Orbital Loader + Logo in the center
+        GeometryReader { geo in
+            ZStack {
+                // ── Background ──────────────────────────────────────────────
+                bg.ignoresSafeArea()
+
+                // Radial ambient glow behind logo
+                RadialGradient(
+                    colors: [accent.opacity(0.18), Color.clear],
+                    center: .center,
+                    startRadius: 10,
+                    endRadius: 260
+                )
+                .ignoresSafeArea()
+                .opacity(phase >= 2 ? 1 : 0)
+                .animation(.easeIn(duration: 1.2), value: phase)
+
+                // ── Particle Field ──────────────────────────────────────────
+                Canvas { ctx, size in
+                    for p in particles {
+                        let rect = CGRect(x: p.x - p.size/2, y: p.y - p.size/2,
+                                          width: p.size, height: p.size)
+                        let palette: [Color] = [accent, .white, accentLo]
+                        ctx.fill(Path(ellipseIn: rect),
+                                 with: .color(palette[p.colorIndex % palette.count].opacity(p.opacity)))
+                    }
+                }
+                .ignoresSafeArea()
+                .opacity(phase >= 1 ? 1 : 0)
+
+                // ── Scan Line ───────────────────────────────────────────────
+                if phase >= 1 {
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.clear, accent.opacity(0.6), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(height: 3)
+                        .offset(y: scanY * geo.size.height - geo.size.height / 2)
+                        .ignoresSafeArea()
+                        .blur(radius: 1)
+                }
+
+                // ── Energy Rings ────────────────────────────────────────────
                 ZStack {
-                    // Central Logo
+                    // Outer ring
+                    Circle()
+                        .strokeBorder(
+                            AngularGradient(
+                                colors: [accent.opacity(0.9), Color.clear, accent.opacity(0.5), Color.clear],
+                                center: .center
+                            ),
+                            lineWidth: 1.5
+                        )
+                        .frame(width: 220, height: 220)
+                        .scaleEffect(ring1Scale)
+                        .opacity(ring1Opacity)
+                        .rotationEffect(.degrees(glowPulse ? 360 : 0))
+                        .animation(
+                            .linear(duration: 5).repeatForever(autoreverses: false),
+                            value: glowPulse
+                        )
+
+                    // Inner ring (counter-rotate)
+                    Circle()
+                        .strokeBorder(
+                            AngularGradient(
+                                colors: [Color.clear, accentLo.opacity(0.7), Color.clear],
+                                center: .center
+                            ),
+                            lineWidth: 1
+                        )
+                        .frame(width: 175, height: 175)
+                        .scaleEffect(ring2Scale)
+                        .opacity(ring2Opacity)
+                        .rotationEffect(.degrees(glowPulse ? -360 : 0))
+                        .animation(
+                            .linear(duration: 3.5).repeatForever(autoreverses: false),
+                            value: glowPulse
+                        )
+
+                    // Pulsing orbit dots (3 equidistant)
+                    if phase >= 3 {
+                        ForEach(0..<3) { i in
+                            Circle()
+                                .fill(accent)
+                                .frame(width: 5, height: 5)
+                                .shadow(color: accent, radius: 5)
+                                .offset(y: -107)
+                                .rotationEffect(.degrees(Double(dotPhase) + Double(i) * 120))
+                        }
+                    }
+
+                    // ── Logo ────────────────────────────────────────────────
                     Image("CobaltLogo")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 140, height: 140)
+                        .frame(width: 130, height: 130)
                         .clipShape(Circle())
-                        .opacity(phase >= 2 ? 1 : 0)
-                        .scaleEffect(phase >= 2 ? 1 : 0.6)
-                        .moonGlow(MoonPlaceTheme.accentBlue, radius: phase >= 2 ? 15 : 0)
-                    
-                    // Loader circling the logo
-                    if phase >= 3 {
-                        // Outer segmented ring
-                        Circle()
-                            .trim(from: 0, to: 0.75)
-                            .stroke(MoonPlaceTheme.accentBlue, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [4, 12]))
-                            .frame(width: 160, height: 160)
-                            .rotationEffect(.degrees(outerRotation))
-                            .moonGlow(MoonPlaceTheme.accentBlue, radius: 4)
-                        
-                        // Inner continuous ring
-                        Circle()
-                            .trim(from: 0, to: 0.4)
-                            .stroke(MoonPlaceTheme.accent.opacity(0.8), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .frame(width: 140, height: 140)
-                            .rotationEffect(.degrees(innerRotation))
-                        
-                        // Orbiting dots
-                        ForEach(0..<3) { i in
+                        .overlay(
                             Circle()
-                                .fill(Color.white)
-                                .frame(width: 6, height: 6)
-                                .offset(y: -80)
-                                .rotationEffect(.degrees(dotOrbit + Double(i) * 120))
-                                .moonGlow(Color.white, radius: 4)
-                        }
-                    }
+                                .strokeBorder(accent.opacity(0.35), lineWidth: 1.5)
+                        )
+                        .shadow(color: accent.opacity(glowPulse ? 0.55 : 0.25), radius: glowPulse ? 22 : 10)
+                        .scaleEffect(logoScale)
+                        .opacity(logoOpacity)
+                        .animation(
+                            .easeInOut(duration: 2.0).repeatForever(autoreverses: true),
+                            value: glowPulse
+                        )
                 }
-                .frame(height: 180)
-                
-                // Title & Progress
-                VStack(spacing: 20) {
-                    Text("COBALT")
-                        .font(.system(size: 34, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .tracking(10)
-                        .opacity(phase >= 4 ? 1 : 0)
-                        .offset(y: phase >= 4 ? 0 : 15)
-                    
-                    if phase >= 4 {
-                        VStack(spacing: 12) {
-                            Text(messages[messageIndex])
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(MoonPlaceTheme.accentBlue)
-                                .tracking(2)
-                                .id(messageIndex)
-                                .transition(AnyTransition.opacity.combined(with: AnyTransition.scale(scale: 0.9)))
-                            
-                            // Secondary Progress Bar
-                            GeometryReader { geo in
+
+                // ── Text Block ──────────────────────────────────────────────
+                VStack(spacing: 0) {
+                    Spacer()
+
+                    VStack(spacing: 18) {
+
+                        // Title
+                        Text("COBALT")
+                            .font(.system(size: 36, weight: .black, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .tracking(14)
+                            .shadow(color: accent.opacity(0.5), radius: 12)
+                            .offset(y: titleOffset)
+                            .opacity(titleOpacity)
+
+                        // Status message + progress bar
+                        VStack(spacing: 14) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(accent)
+                                    .frame(width: 5, height: 5)
+                                    .opacity(glowPulse ? 1 : 0.3)
+                                    .animation(.easeInOut(duration: 0.5).repeatForever(), value: glowPulse)
+
+                                Text(messages[messageIndex])
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(accent)
+                                    .tracking(2)
+                                    .id(messageIndex)
+                                    .transition(.asymmetric(
+                                        insertion: .opacity.combined(with: .move(edge: .trailing)),
+                                        removal: .opacity
+                                    ))
+                            }
+
+                            // Progress bar
+                            GeometryReader { barGeo in
                                 ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.1))
-                                        .frame(height: 3)
-                                    
-                                    Capsule()
-                                        .fill(LinearGradient(colors: [MoonPlaceTheme.accent, MoonPlaceTheme.accentBlue], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: geo.size.width * progress, height: 3)
-                                        .moonGlow(MoonPlaceTheme.accentBlue, radius: 3)
+                                    // Track
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(Color.white.opacity(0.08))
+                                        .frame(height: 2)
+
+                                    // Fill
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [accentLo, accent],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
+                                        )
+                                        .frame(width: barGeo.size.width * progress, height: 2)
+                                        .shadow(color: accent, radius: 4)
+
+                                    // Leading glow dot
+                                    Circle()
+                                        .fill(Color.white)
+                                        .frame(width: 4, height: 4)
+                                        .shadow(color: accent, radius: 6)
+                                        .offset(x: barGeo.size.width * progress - 2)
                                 }
                             }
-                            .frame(width: 140, height: 3)
+                            .frame(width: 180, height: 2)
                         }
-                        .transition(.opacity)
+                        .opacity(progressOpacity)
+                    }
+                    .padding(.bottom, 80)
+                }
+
+                // ── Corner hex readout (decorative) ─────────────────────────
+                VStack {
+                    HStack {
+                        Text(randomHex())
+                            .font(.system(size: 9, weight: .regular, design: .monospaced))
+                            .foregroundStyle(accent.opacity(0.25))
+                            .opacity(hexOpacity)
+                            .padding(16)
+                        Spacer()
+                    }
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Text("SYS::COBALT_V3 // BUILD_OK")
+                            .font(.system(size: 9, weight: .regular, design: .monospaced))
+                            .foregroundStyle(accent.opacity(0.2))
+                            .opacity(hexOpacity)
+                            .padding(16)
                     }
                 }
             }
         }
         .onAppear {
+            seedParticles()
+            startParticleAnimation()
             runSequence()
         }
+        .onDisappear {
+            particleTimer?.invalidate()
+        }
     }
-    
+
+    // MARK: - Sequence
+
     private func runSequence() {
-        // Step 1: Ambient light
-        withAnimation(.easeIn(duration: 0.6)) { phase = 1 }
-        
-        // Step 2: Logo appears
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            withAnimation(.spring(response: 0.8, dampingFraction: 0.7)) { phase = 2 }
-        }
-        
-        // Step 3: Rings appear
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            withAnimation(.easeOut(duration: 0.6)) { phase = 3 }
-            
-            // Spin animations
-            withAnimation(.linear(duration: 4).repeatForever(autoreverses: false)) {
-                outerRotation = 360
-            }
-            withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
-                innerRotation = -360
-            }
-            withAnimation(.linear(duration: 2.5).repeatForever(autoreverses: false)) {
-                dotOrbit = 360
+        // 0.0s — Boot sound
+        sound.playBoot()
+
+        // 0.0s — Scan line sweep
+        withAnimation(.linear(duration: 0.0)) { phase = 1 }
+        withAnimation(.easeInOut(duration: 1.0)) { scanY = 1.1 }
+
+        // 0.8s — Logo + rings appear
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            withAnimation(.spring(response: 0.7, dampingFraction: 0.65)) {
+                logoScale = 1.0
+                logoOpacity = 1.0
+                ring1Scale = 1.0
+                ring2Scale = 1.0
+                ring1Opacity = 1.0
+                ring2Opacity = 1.0
             }
         }
-        
-        // Step 4: Text & Sequence
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
-            withAnimation(.easeOut(duration: 0.6)) { phase = 4 }
+
+        // 0.9s — Start continuous animations
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            withAnimation(.linear(duration: 0.3)) { phase = 3 }
+            glowPulse = true
+        }
+
+        // 1.4s — Title slides in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.8)) {
+                titleOffset = 0
+                titleOpacity = 1
+            }
+        }
+
+        // 1.7s — Progress + hex decorations
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.7) {
+            withAnimation(.easeIn(duration: 0.4)) {
+                progressOpacity = 1
+                hexOpacity = 1
+            }
             animateProgress()
         }
     }
-    
+
     private func animateProgress() {
-        let totalSteps = messages.count
-        let stepDuration = 0.8
-        
-        for i in 0..<totalSteps {
+        let stepDuration: Double = 0.75
+
+        for i in 0 ..< messages.count {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * stepDuration) {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    messageIndex = i
+                // Tick sound on each step
+                if i > 0 { sound.playTick() }
+
+                withAnimation(.easeInOut(duration: 0.25)) { messageIndex = i }
+                withAnimation(.easeInOut(duration: stepDuration)) {
+                    progress = CGFloat(i + 1) / CGFloat(messages.count)
                 }
-                withAnimation(.linear(duration: stepDuration)) {
-                    progress = Double(i + 1) / Double(totalSteps)
-                }
-                
-                if i == totalSteps - 1 {
+
+                if i == messages.count - 1 {
                     // Finish
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                        withAnimation(.easeInOut(duration: 0.6)) {
-                            showSplash = false
-                        }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        sound.playFinish()
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                        withAnimation(.easeInOut(duration: 0.5)) { showSplash = false }
                     }
                 }
             }
         }
+    }
+
+    // MARK: - Particles
+
+    private func seedParticles() {
+        particles = (0 ..< 40).map { _ in
+            SplashParticle(
+                x: CGFloat.random(in: 0 ... UIScreen.main.bounds.width),
+                y: CGFloat.random(in: 0 ... UIScreen.main.bounds.height),
+                size: CGFloat.random(in: 1.5 ... 3.5),
+                speed: CGFloat.random(in: 0.2 ... 0.7),
+                opacity: Double.random(in: 0.08 ... 0.35),
+                colorIndex: Int.random(in: 0 ... 2)
+            )
+        }
+    }
+
+    private func startParticleAnimation() {
+        // Orbit dots continuous rotation via TimelineView replacement
+        withAnimation(.linear(duration: 0.016).repeatForever(autoreverses: false)) {
+            dotPhase += 0
+        }
+        // Timer-driven dot orbit
+        particleTimer = Timer.scheduledTimer(withTimeInterval: 1/60.0, repeats: true) { _ in
+            dotPhase += 1.2
+            if dotPhase >= 360 { dotPhase -= 360 }
+            // Drift particles upward slowly
+            for i in particles.indices {
+                particles[i].y -= particles[i].speed
+                if particles[i].y < -10 {
+                    particles[i].y = UIScreen.main.bounds.height + 10
+                    particles[i].x = CGFloat.random(in: 0 ... UIScreen.main.bounds.width)
+                }
+            }
+        }
+    }
+
+    private func randomHex() -> String {
+        (0..<32).map { _ in String(hexChars.randomElement()!) }.joined()
     }
 }
