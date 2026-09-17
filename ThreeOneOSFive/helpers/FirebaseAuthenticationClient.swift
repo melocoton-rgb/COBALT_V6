@@ -134,18 +134,17 @@ final class FirebaseAuthenticationClient: MoonPlaceSessionBackend {
     }
 
     func login(username: String, password: String, key: String) async throws -> MoonPlaceAuthenticationResult {
-        // Solo validar la key contra Firestore y crear la sesión sin Firebase Auth
-        let expirationDate = try await MoonKeyValidator.validate(key: key, hwid: MoonKeyValidator.deviceHWID())
+        let (expirationDate, customToken) = try await MoonKeyValidator.validate(key: key, hwid: MoonKeyValidator.deviceHWID())
+        
+        let payload: [String: Any] = [
+            "token": customToken,
+            "returnSecureToken": true
+        ]
+        let endpoint = configuration.endpoint("accounts:signInWithCustomToken")
+        let body = try await authRequest(endpoint: endpoint, payload: payload)
         
         let dummyUsername = key.count > 6 ? String(key.prefix(6)) : key
-        let result = MoonPlaceAuthenticationResult(
-            username: dummyUsername,
-            phone: "",
-            expiresAt: expirationDate
-        )
-        
-        storeProfile(MoonPlaceStoredProfile(username: dummyUsername, phone: "", expiresAt: expirationDate))
-        return result
+        return try finishAuthentication(username: dummyUsername, phone: "", body: body, customExpiration: expirationDate)
     }
 
     func register(username: String, password: String, key: String, phone: String) async throws -> MoonPlaceAuthenticationResult {
@@ -156,7 +155,7 @@ final class FirebaseAuthenticationClient: MoonPlaceSessionBackend {
             "returnSecureToken": true
         ]
         let body = try await authRequest(endpoint: configuration.endpoint("accounts:signUp"), payload: payload)
-        return try finishAuthentication(username: username, phone: phone, body: body)
+        return try finishAuthentication(username: username, phone: phone, body: body, customExpiration: nil)
     }
 
     // MARK: Session
@@ -228,23 +227,28 @@ final class FirebaseAuthenticationClient: MoonPlaceSessionBackend {
     private func finishAuthentication(
         username: String,
         phone: String,
-        body: [String: Any]
+        body: [String: Any],
+        customExpiration: Date?
     ) throws -> MoonPlaceAuthenticationResult {
         guard let idToken = body["idToken"] as? String,
               let refreshToken = body["refreshToken"] as? String else {
             throw FirebaseAuthenticationError.invalidResponse
         }
-        let expiresIn = (body["expiresIn"] as? String).flatMap(TimeInterval.init) ?? 3600
-        let expiresAt = Date().addingTimeInterval(expiresIn)
+        
+        // We prioritize the license expiration date (customExpiration) over the ID token expiration.
+        // The ID token expires in 1h, but the app displays the license expiration.
+        let tokenExpiresIn = (body["expiresIn"] as? String).flatMap(TimeInterval.init) ?? 3600
+        let tokenExpiresAt = Date().addingTimeInterval(tokenExpiresIn)
+        let displayExpiration = customExpiration ?? tokenExpiresAt
 
         FirebaseTokenStore.save(idToken, service: Self.idTokenService, account: username)
         FirebaseTokenStore.save(refreshToken, service: Self.refreshTokenService, account: username)
-        storeProfile(MoonPlaceStoredProfile(username: username, phone: phone, expiresAt: expiresAt))
+        storeProfile(MoonPlaceStoredProfile(username: username, phone: phone, expiresAt: displayExpiration))
 
         return MoonPlaceAuthenticationResult(
             username: username,
             phone: phone,
-            expiresAt: expiresAt
+            expiresAt: displayExpiration
         )
     }
 

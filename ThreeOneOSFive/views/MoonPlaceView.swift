@@ -136,6 +136,60 @@ private final class MoonPlaceAuthStore: ObservableObject {
         isAuthenticated = false
         isRestoring = false
     }
+
+    /// Real-time access check using the ID token against Firestore
+    func checkAccess() async throws {
+        // Obtenemos el ID Token
+        guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else {
+            throw MoonKeyValidator.KeyError.networkError
+        }
+
+        // 1. Consultar el documento de la llave en Firestore
+        let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/keys/\(username)")!
+        var request = URLRequest(url: docURL)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw MoonKeyValidator.KeyError.networkError
+        }
+
+        if httpResponse.statusCode == 403 {
+            // Firestore rules block the read (e.g. Maintenance Mode or revoked token)
+            throw MoonKeyValidator.KeyError.maintenance
+        }
+
+        if httpResponse.statusCode == 404 {
+            throw MoonKeyValidator.KeyError.banned // Key deleted
+        }
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let fields = json["fields"] as? [String: Any] else {
+            throw MoonKeyValidator.KeyError.invalidResponse
+        }
+
+        // 2. Comprobar estado baneado
+        if let statusField = fields["status"] as? [String: Any],
+           let status = statusField["stringValue"] as? String {
+            if status.lowercased() == "banned" {
+                throw MoonKeyValidator.KeyError.banned
+            }
+        }
+
+        // 3. Comprobar expiración en tiempo real
+        if let expField = fields["expires_at"] as? [String: Any],
+           let expStr = expField["timestampValue"] as? String {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let expDate = formatter.date(from: expStr) ?? ISO8601DateFormatter().date(from: expStr) {
+                if expDate < Date() {
+                    throw MoonKeyValidator.KeyError.expired
+                }
+            }
+        }
+    }
 }
 
 public struct MoonPlaceView: View {
@@ -208,8 +262,12 @@ public struct MoonPlaceView: View {
         }
         guard workingOptionID == nil else { return }
         workingOptionID = option.id
+        
         Task.detached(priority: .userInitiated) {
             do {
+                // TRAMPA 3: Verificación en tiempo real contra el servidor
+                try await auth.checkAccess()
+                
                 if let receipt = DevicePatchService.latestReceipt(projectID: project.id) {
                     try DevicePatchService.restore(receipt: receipt)
                 } else {
@@ -221,6 +279,14 @@ public struct MoonPlaceView: View {
                 await MainActor.run {
                     patchStore.reload()
                     workingOptionID = nil
+                }
+            } catch let error as MoonKeyValidator.KeyError {
+                await MainActor.run {
+                    workingOptionID = nil
+                    message = error.errorDescription
+                    if error == .banned || error == .expired || error == .maintenance {
+                        auth.logout() // Revocar acceso inmediatamente
+                    }
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
@@ -240,13 +306,8 @@ public struct MoonPlaceView: View {
 private struct MoonPlaceBackground: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.05, blue: 0.1), Color(red: 0.01, green: 0.02, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            MoonPlaceTheme.background
                 .ignoresSafeArea()
-            
-            // Add some blue subtle glows in corners like the images
-            RadialGradient(colors: [Color.blue.opacity(0.3), Color.clear], center: .topLeading, startRadius: 0, endRadius: 300).ignoresSafeArea()
-            RadialGradient(colors: [Color.blue.opacity(0.2), Color.clear], center: .bottomTrailing, startRadius: 0, endRadius: 300).ignoresSafeArea()
-            RadialGradient(colors: [Color.blue.opacity(0.15), Color.clear], center: .center, startRadius: 0, endRadius: 200).ignoresSafeArea()
         }
     }
 }
@@ -265,14 +326,13 @@ private struct MoonPlaceLoginView: View {
                   .scaledToFit()
                   .frame(width: 130, height: 130)
                   .clipShape(Circle())
-                  .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
 
             Text("WELCOME TO COBALT")
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
+                .font(.system(size: 26, weight: .black, design: .rounded))
+                .foregroundStyle(MoonPlaceTheme.textPrimary)
 
               Text("Secure access to your control system")
-                  .font(.caption)
+                  .font(.subheadline)
                   .foregroundStyle(MoonPlaceTheme.textSecondary)
                   .tracking(1)
                 .multilineTextAlignment(.center)
@@ -336,17 +396,16 @@ private struct MoonPlaceModeView: View {
                     .scaledToFit()
                     .frame(width: 100, height: 100)
                     .clipShape(Circle())
-                    .moonGlow(MoonPlaceTheme.accentBlue, radius: 8)
                     .padding(.bottom, 8)
                 
                 Text("PERFILES COBALT")
                     .font(.system(size: 26, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(MoonPlaceTheme.textPrimary)
                     .tracking(1)
                 
                 Text("Selecciona tu versión del juego")
                     .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(MoonPlaceTheme.textSecondary)
             }
             .padding(.bottom, 10)
             
@@ -380,9 +439,8 @@ private struct MoonPlaceModeView: View {
                                 .foregroundStyle(MoonPlaceTheme.accentBlue)
                         }
                         .padding(20)
-                        .background(Color.black.opacity(0.3))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.5), lineWidth: 1))
+                        .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }
@@ -441,7 +499,6 @@ private struct MoonPlaceSelectorView: View {
                             .scaledToFit()
                             .frame(width: 54, height: 54)
                             .clipShape(Circle())
-                            .moonGlow(MoonPlaceTheme.accentBlue, radius: 6)
                         Text("COBALT")
                             .font(.system(size: 13, weight: .black, design: .rounded))
                             .tracking(2)
@@ -454,11 +511,11 @@ private struct MoonPlaceSelectorView: View {
                 
                 VStack(spacing: 6) {
                     Text("Panel de control")
-                        .font(.system(size: 28, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .foregroundStyle(MoonPlaceTheme.textPrimary)
                     
                     HStack {
-                        Circle().fill(MoonPlaceTheme.accentBlue).frame(width: 6, height: 6).moonGlow(MoonPlaceTheme.accentBlue, radius: 4)
+                        Circle().fill(MoonPlaceTheme.accentBlue).frame(width: 6, height: 6)
                         Text(mode.rawValue)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(MoonPlaceTheme.accentBlue)
@@ -467,14 +524,12 @@ private struct MoonPlaceSelectorView: View {
                 
                 // Status Section
                 HStack {
-                    Spacer()
                     Circle().fill(Color.green).frame(width: 6, height: 6)
                     Text("Sistema en línea")
                         .font(.caption)
-                        .foregroundStyle(.white.opacity(0.8))
-                    Spacer()
+                        .foregroundStyle(MoonPlaceTheme.textSecondary)
                 }
-                .padding(.vertical, 8)
+                .padding(.bottom, 8)
 
                 // Custom Tab Bar
                 HStack(spacing: 0) {
@@ -498,8 +553,8 @@ private struct MoonPlaceSelectorView: View {
                     }
                 }
                 .padding(4)
-                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                .background(MoonPlaceTheme.surfaceSecondary, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
                 .padding(.top, 8)
                 .padding(.bottom, 8)
 
@@ -559,7 +614,7 @@ private struct MoonPlaceToggleRow: View {
                 } else {
                     ZStack(alignment: isApplied ? .trailing : .leading) {
                         Capsule()
-                            .fill(isApplied ? MoonPlaceTheme.accentBlue : Color.white.opacity(0.2))
+                            .fill(isApplied ? MoonPlaceTheme.accentBlue : MoonPlaceTheme.surfaceSecondary)
                             .frame(width: 50, height: 30)
                         Circle()
                             .fill(Color.white)
@@ -572,8 +627,8 @@ private struct MoonPlaceToggleRow: View {
             .buttonStyle(.plain)
         }
         .padding(16)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1), lineWidth: 1))
+        .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
     }
 }
 
@@ -611,11 +666,12 @@ private struct MoonPlaceField: View {
 
     var body: some View {
         HStack {
-            Image(systemName: icon).foregroundStyle(.blue)
+            Image(systemName: icon).foregroundStyle(MoonPlaceTheme.accentBlue)
             TextField(title, text: $text).foregroundStyle(.white).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
         .padding(14)
-        .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(MoonPlaceTheme.border, lineWidth: 1))
     }
 }
 
@@ -667,8 +723,8 @@ private struct MoonPlaceAccountBadge: View {
             .overlay(Capsule().stroke(status.color.opacity(0.3), lineWidth: 1))
         }
         .padding()
-        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
+        .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
         
         // Expiration date + days remaining
         if let expiresAt = auth.expiresAt {
@@ -692,8 +748,8 @@ private struct MoonPlaceAccountBadge: View {
                 Spacer()
             }
             .padding()
-            .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.accentBlue.opacity(0.4), lineWidth: 1))
+            .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
         }
     }
 
@@ -761,13 +817,12 @@ private struct MoonPlacePrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline.weight(.black))
-            .foregroundStyle(.white)
+            .foregroundStyle(MoonPlaceTheme.textPrimary)
             .frame(maxWidth: .infinity)
             .padding(16)
-            .background(MoonPlaceTheme.buttonGradient, in: RoundedRectangle(cornerRadius: 14))
-            .moonGlow(MoonPlaceTheme.accentBlue, radius: configuration.isPressed ? 12 : 8)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.3), value: configuration.isPressed)
+            .background(MoonPlaceTheme.accentBlue, in: RoundedRectangle(cornerRadius: 14))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.spring(response: 0.2), value: configuration.isPressed)
     }
 }
 

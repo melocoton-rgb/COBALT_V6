@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Función para verificar si la app está en mantenimiento
+    function isAppActive() {
+      let config = get(/databases/$(database)/documents/settings/appConfig);
+      return config == null || config.data.isMaintenance != true;
+    }
+
+    // Los administradores (tú) se loguean por email/password y no tienen el claim 'client'.
+    // Los clientes de la app iOS se loguearán usando un Custom Token generado por el backend,
+    // el cual inyectará el claim { client: true }.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.client != true;
+    }
+
+    function isClient() {
+      return request.auth != null && request.auth.token.client == true;
+    }
+
+    match /keys/{keyId} {
+      // Solo el panel de administración puede leer y escribir cualquier llave
+      allow read, write: if isAdmin();
+      
+      // Un cliente SOLO puede leer SU PROPIA llave.
+      allow read: if isClient() && request.auth.uid == keyId && isAppActive();
+      
+      // NADIE puede escribir su propia llave desde el cliente.
+      // La vinculación de HWID la hará la Cloud Function mediante el Admin SDK.
+      allow write: if false;
+    }
+
+    match /settings/{document=**} {
+      // El cliente iOS necesita leer la configuración para saber el estado global.
+      allow read: if isClient() || isAdmin();
+      // Solo el administrador puede cambiar configuraciones.
+      allow write: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      // Solo el administrador ve el registro de auditoría.
+      allow read, write: if isAdmin();
+    }
+  }
+}

@@ -7,8 +7,8 @@ enum MoonKeyValidator {
 
     // MARK: - Configuration
 
-    private static let firestoreBase = "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents"
     private static let firebaseApiKey = "AIzaSyADR8MgW6mknGWDBlZYXO3QpdNLAQDeiDY"
+    private static let cloudFunctionURL = "https://TU_PANEL_ADMIN.netlify.app/.netlify/functions/validateLicense"
 
     // MARK: - Error
 
@@ -42,29 +42,22 @@ enum MoonKeyValidator {
 
     // MARK: - Validation
 
-    /// Validates the key and binds the HWID if this is the first activation.
-    static func validate(key: String, hwid: String) async throws -> Date? {
+    /// Validates the key and binds the HWID securely using a Cloud Function.
+    static func validate(key: String, hwid: String) async throws -> (expirationDate: Date?, customToken: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw KeyError.notFound }
 
-        // Query Firestore for the key
-        let url = URL(string: "\(firestoreBase):runQuery?key=\(firebaseApiKey)")!
+        guard let url = URL(string: cloudFunctionURL) else { throw KeyError.networkError }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 15
 
+        // Callable functions require a "data" wrapper
         let body: [String: Any] = [
-            "structuredQuery": [
-                "from": [["collectionId": "keys"]],
-                "where": [
-                    "fieldFilter": [
-                        "field": ["fieldPath": "key"],
-                        "op": "EQUAL",
-                        "value": ["stringValue": trimmed]
-                    ]
-                ],
-                "limit": 1
+            "data": [
+                "key": trimmed,
+                "hwid": hwid
             ]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -80,67 +73,42 @@ enum MoonKeyValidator {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw KeyError.networkError
         }
-        
-        // El panel de admin de Firebase bloquea el acceso (403 Permission Denied)
-        // cuando el mantenimiento está activo a través de sus Reglas de Seguridad.
-        if httpResponse.statusCode == 403 {
-            throw KeyError.maintenance
+
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw KeyError.invalidResponse
         }
 
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            throw KeyError.networkError
-        }
-
-        guard let results = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              let hit = results.first(where: { $0["document"] != nil }),
-              let doc = hit["document"] as? [String: Any],
-              let docName = doc["name"] as? String,
-              let fields = doc["fields"] as? [String: Any] else {
-            throw KeyError.notFound
-        }
-
-        // Check status
-        if let statusField = fields["status"] as? [String: Any],
-           let status = statusField["stringValue"] as? String {
-            if status.lowercased() == "banned" {
-                throw KeyError.banned
-            } else if status.lowercased() == "mantenimiento" || status.lowercased() == "maintenance" {
-                throw KeyError.maintenance
+        // Handle Cloud Function Error
+        if let error = json["error"] as? [String: Any] {
+            let message = error["message"] as? String ?? "Error desconocido"
+            let status = error["status"] as? String ?? ""
+            if status == "PERMISSION_DENIED" {
+                if message.contains("MANTENIMIENTO") { throw KeyError.maintenance }
+                if message.contains("suspendida") { throw KeyError.banned }
+                if message.contains("vencido") { throw KeyError.expired }
+                if message.contains("dispositivo") { throw KeyError.wrongDevice }
             }
+            if status == "NOT_FOUND" { throw KeyError.notFound }
+            throw KeyError.invalidResponse
         }
 
-        // Check expiration
+        guard let result = json["result"] as? [String: Any],
+              let token = result["token"] as? String else {
+            throw KeyError.invalidResponse
+        }
+
         var expirationDate: Date? = nil
-        if let expField = fields["expires_at"] as? [String: Any],
-           let expStr = expField["timestampValue"] as? String {
+        if let expStr = result["expires_at"] as? String {
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             expirationDate = formatter.date(from: expStr)
             if expirationDate == nil {
                 expirationDate = ISO8601DateFormatter().date(from: expStr)
             }
-            if let expDate = expirationDate, expDate < Date() {
-                throw KeyError.expired
-            }
-        }
-
-        // Check / bind HWID
-        let currentHWID: String? = {
-            guard let field = fields["hwid"] as? [String: Any],
-                  let val = field["stringValue"] as? String,
-                  !val.isEmpty else { return nil }
-            return val
-        }()
-
-        if let currentHWID = currentHWID {
-            if currentHWID != hwid { throw KeyError.wrongDevice }
-        } else {
-            // First activation - bind HWID
-            try await bindHWID(documentName: docName, hwid: hwid)
         }
         
         generateSecuritySeal(for: key, hwid: hwid)
-        return expirationDate
+        return (expirationDate, token)
     }
     
     // MARK: - Anti-Crack Security Seal
@@ -162,29 +130,7 @@ enum MoonKeyValidator {
         return true
     }
 
-    // MARK: - HWID Binding
-
-    private static func bindHWID(documentName: String, hwid: String) async throws {
-        let urlString = "https://firestore.googleapis.com/v1/\(documentName)?updateMask.fieldPaths=hwid&key=\(firebaseApiKey)"
-        guard let url = URL(string: urlString) else { return }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "PATCH"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 15
-
-        let body: [String: Any] = [
-            "fields": ["hwid": ["stringValue": hwid]]
-        ]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
-            // Non-fatal: allow login even if bind fails
-            return
-        }
-    }
+    // bindHWID ya no se usa localmente. La Cloud Function lo hace en el servidor.
 }
 
 

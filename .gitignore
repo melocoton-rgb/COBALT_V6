@@ -45,3 +45,6 @@ DerivedData/
 
 # Admin Panel
 admin-panel/
+
+# Local Netlify folder
+.netlify
