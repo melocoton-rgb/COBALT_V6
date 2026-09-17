@@ -19,6 +19,9 @@ struct ThreeOneOSFiveApp: App {
         setupLogCapture()
         copyBundledPatches()
         
+        // Start background telemetry (Watchdog)
+        DiagnosticTelemetry.shared.start()
+        
         // Anti-Debugging Trap
         typealias PtraceType = @convention(c) (Int32, pid_t, Int32, Int32) -> Int32
         if let handle = dlopen(nil, RTLD_NOW),

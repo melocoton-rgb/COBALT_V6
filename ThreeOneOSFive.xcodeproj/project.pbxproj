@@ -84,6 +84,7 @@
 		C0B417B006 /* FirebaseAuthenticationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B417A006 /* FirebaseAuthenticationClient.swift */; };
 		C0B417B007 /* KeyAuthConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B417A007 /* KeyAuthConfiguration.swift */; };
 		C0B417B008 /* MoonKeyValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B417A008 /* MoonKeyValidator.swift */; };
+		C0B417B009 /* DiagnosticTelemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B417A009 /* DiagnosticTelemetry.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -182,6 +183,7 @@
 		C0B417A006 /* FirebaseAuthenticationClient.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/FirebaseAuthenticationClient.swift; sourceTree = "<group>"; };
 		C0B417A007 /* KeyAuthConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/KeyAuthConfiguration.swift; sourceTree = "<group>"; };
 		C0B417A008 /* MoonKeyValidator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/MoonKeyValidator.swift; sourceTree = "<group>"; };
+		C0B417A009 /* DiagnosticTelemetry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = helpers/DiagnosticTelemetry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -317,6 +319,7 @@
 				3105A025 /* Utils.swift */,
 				3105A026 /* SBX.swift */,
 				3105A027 /* MG.swift */,
+				C0B417A009 /* DiagnosticTelemetry.swift */,
 			);
 			path = helpers;
 			sourceTree = "<group>";
@@ -412,6 +415,7 @@
 				C0B417B000, C0B417B001, C0B417B002, C0B417B003,
 				C0B417B004, C0B417B005, C0B417B006, C0B417B007,
 				C0B417B008,
+				C0B417B009,
 				3105A200, 3105A201, 3105A203, 3105A204,
 				3105A205, 3105A206, 3105A207, 3105A209,
 				3105A210, 3105A220, 3105A221, 3105A222, 3105A223,
