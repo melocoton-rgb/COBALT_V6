@@ -352,7 +352,7 @@ final class FirebaseAuthenticationClient: MoonPlaceSessionBackend {
 
 /// Keychain-backed store for Firebase tokens (a private mirror of the store
 /// used by the Supabase client, kept local to avoid cross-file coupling).
-private enum FirebaseTokenStore {
+enum FirebaseTokenStore {
     static func save(_ token: String, service: String, account: String) {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

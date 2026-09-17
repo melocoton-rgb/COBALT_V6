@@ -70,7 +70,7 @@ enum MoonKeyValidator {
             throw KeyError.networkError
         }
 
-        guard let httpResponse = response as? HTTPURLResponse else {
+        guard let _ = response as? HTTPURLResponse else {
             throw KeyError.networkError
         }
 
