@@ -2,44 +2,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Función para verificar si la app está en mantenimiento
+    // Verifica si la app está en mantenimiento global
     function isAppActive() {
       let config = get(/databases/$(database)/documents/settings/appConfig);
       return config == null || config.data.isMaintenance != true;
     }
 
-    // Los administradores (tú) se loguean por email/password y no tienen el claim 'client'.
-    // Los clientes de la app iOS se loguearán usando un Custom Token generado por el backend,
-    // el cual inyectará el claim { client: true }.
+    // Admin = usuario autenticado SIN el custom claim 'client'.
+    // Usa .get() con valor por defecto para manejar de forma segura
+    // la ausencia del claim en tokens de email/password.
     function isAdmin() {
-      return request.auth != null && request.auth.token.client != true;
+      return request.auth != null && request.auth.token.get("client", false) != true;
     }
 
+    // Cliente iOS = usuario con custom claim { client: true }
+    // generado por la Netlify Function al validar la licencia.
     function isClient() {
-      return request.auth != null && request.auth.token.client == true;
+      return request.auth != null && request.auth.token.get("client", false) == true;
     }
 
+    // Colección de licencias
     match /keys/{keyId} {
-      // Solo el panel de administración puede leer y escribir cualquier llave
+      // El panel de administración puede leer y escribir cualquier llave
       allow read, write: if isAdmin();
-      
-      // Un cliente SOLO puede leer SU PROPIA llave.
+
+      // Un cliente iOS solo puede leer SU PROPIA llave y solo si la app está activa
       allow read: if isClient() && request.auth.uid == keyId && isAppActive();
-      
-      // NADIE puede escribir su propia llave desde el cliente.
-      // La vinculación de HWID la hará la Cloud Function mediante el Admin SDK.
-      allow write: if false;
     }
 
+    // Configuración global
     match /settings/{document=**} {
-      // El cliente iOS necesita leer la configuración para saber el estado global.
-      allow read: if isClient() || isAdmin();
-      // Solo el administrador puede cambiar configuraciones.
+      // Todos pueden leer (para el check de mantenimiento antes de auth)
+      allow read: if true;
+      // Solo el administrador puede cambiar configuraciones
       allow write: if isAdmin();
     }
 
+    // Registro de auditoría
     match /audit_logs/{logId} {
-      // Solo el administrador ve el registro de auditoría.
       allow read, write: if isAdmin();
     }
   }
