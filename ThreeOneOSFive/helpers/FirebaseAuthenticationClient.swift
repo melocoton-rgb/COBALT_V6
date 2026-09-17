@@ -29,7 +29,7 @@ struct FirebaseConfiguration {
     }
 
     var refreshEndpoint: URL {
-        URL(string: "https://securetoken.googleapis.com/v1/token?key=\(apiKey)")!
+        URL(string: "https://securetoken.googleapis.com/v1/token?key=\(FirebaseConfiguration.apiKey)")!
     }
 }
 
