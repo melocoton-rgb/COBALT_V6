@@ -46,9 +46,12 @@ private enum MoonPlaceCatalog {
         .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         .init(id: "v1f-aimbot-pecho-sa", nombre: "Aimbot pecho (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-armas-rgb", nombre: "Holo armas (RGB)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-armas-robotico", nombre: "Holo armas (Robótico Black)", categoria: .hologramas, archivo: "HOLO ARMAS ROBÓTICO BLACK FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
         .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         
         // FREE FIRE MAX
         .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
@@ -62,7 +65,10 @@ private enum MoonPlaceCatalog {
         
         .init(id: "v2fx-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
-        .init(id: "v2fx-holo-armas", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx)
+        .init(id: "v2fx-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-armas-bordes2", nombre: "Holo armas (Bordes 2)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES2 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        
+        .init(id: "v2fx-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA  PERSONAJES FFMAX.3105", icon: "person.crop.circle.fill", mode: .v2fx)
     ]
 }
 
