@@ -114,7 +114,24 @@ private final class MoonPlaceAuthStore: ObservableObject {
                 self.username = restored.username
                 self.phone = restored.phone
                 self.expiresAt = restored.expiresAt
-                self.isAuthenticated = true
+                
+                // Asegurarse de tener el UID cargado para checkAccess()
+                if let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: restored.username) {
+                    self.firestoreDocUID = Self.extractUID(from: idToken) ?? restored.username
+                }
+
+                // Verificar baneos/mantenimiento en tiempo real al abrir la app
+                do {
+                    try await self.checkAccess()
+                    self.isAuthenticated = true
+                } catch {
+                    self.errorMessage = error.localizedDescription
+                    self.client.signOut(username: self.username)
+                    self.username = ""
+                    self.phone = ""
+                    self.expiresAt = nil
+                    self.isAuthenticated = false
+                }
             } else {
                 self.username = ""
                 self.phone = ""
