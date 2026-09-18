@@ -222,10 +222,9 @@ private final class MoonPlaceAuthStore: ObservableObject {
         guard let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/keys/\(uid)") else {
             throw MoonKeyValidator.KeyError.networkError
         }
-        var request = URLRequest(url: docURL)
+        var request = URLRequest(url: docURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         request.httpMethod = "GET"
         request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
-        request.timeoutInterval = 10
 
         let (data, response) = try await URLSession.shared.data(for: request)
 
