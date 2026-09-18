@@ -45,6 +45,7 @@ enum ExploitSupportPolicy {
         }
 
         guard major == 27, minor == 0, patch == 0 else { return false }
-        return iOS27BetaNumber(for: build) != nil
+        // Se ha habilitado el soporte general para cualquier build de iOS 27.0
+        return true
     }
 }
