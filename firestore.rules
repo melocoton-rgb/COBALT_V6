@@ -33,6 +33,9 @@ service cloud.firestore {
 
       // Un cliente iOS solo puede leer SU PROPIA llave y solo si la app está activa y en la versión correcta
       allow read: if isClient() && request.auth.uid == keyId && isAppActive() && isAppVersionValid();
+      
+      // Permitir que la app reporte su estado online/offline (solo pueden cambiar isOnline y lastSeen)
+      allow update: if isClient() && request.auth.uid == keyId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOnline', 'lastSeen']);
     }
 
     // Configuración global

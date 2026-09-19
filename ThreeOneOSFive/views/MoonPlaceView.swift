@@ -161,6 +161,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
                     self.firestoreDocUID = Self.extractUID(from: idToken) ?? result.username
                 }
                 apply(result)
+                updateOnlineStatus(isOnline: true)
             } catch {
                 isWorking = false
                 errorMessage = error.localizedDescription
@@ -193,6 +194,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
     }
 
     func logout() {
+        updateOnlineStatus(isOnline: false)
         client.signOut(username: username)
         username = ""
         phone = ""
@@ -255,6 +257,11 @@ private final class MoonPlaceAuthStore: ObservableObject {
             throw MoonKeyValidator.KeyError.banned
         }
 
+        if let isMaintenance = fields["isMaintenance"] as? [String: Any],
+           let boolValue = isMaintenance["booleanValue"] as? Bool, boolValue == true {
+            throw MoonKeyValidator.KeyError.maintenance
+        }
+
         // Verificar expiración en tiempo real
         if let expField = fields["expires_at"] as? [String: Any],
            let expStr = expField["timestampValue"] as? String {
@@ -266,10 +273,48 @@ private final class MoonPlaceAuthStore: ObservableObject {
             }
         }
     }
+    
+    /// Actualiza el estado online/offline en Firestore
+    func updateOnlineStatus(isOnline: Bool) {
+        guard isAuthenticated else { return }
+        let uid = firestoreDocUID
+        guard !uid.isEmpty else { return }
+        
+        guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else {
+            return
+        }
+        
+        guard let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/keys/\(uid)?updateMask.fieldPaths=isOnline&updateMask.fieldPaths=lastSeen") else {
+            return
+        }
+        
+        var request = URLRequest(url: docURL)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        
+        let nowStr = ISO8601DateFormatter().string(from: Date())
+        let body: [String: Any] = [
+            "fields": [
+                "isOnline": ["booleanValue": isOnline],
+                "lastSeen": ["timestampValue": nowStr]
+            ]
+        ]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        
+        Task {
+            do {
+                _ = try await URLSession.shared.data(for: request)
+            } catch {
+                print("Failed to update online status:", error)
+            }
+        }
+    }
 }
 
 public struct MoonPlaceView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var auth = MoonPlaceAuthStore()
     @State private var selectedMode: MoonPlaceMode?
     
@@ -313,6 +358,19 @@ public struct MoonPlaceView: View {
             Button("OK") { message = nil }
         } message: {
             Text(message ?? "")
+        }
+        .onChange(of: scenePhase) { newPhase in
+            if auth.isAuthenticated {
+                if newPhase == .active {
+                    auth.updateOnlineStatus(isOnline: true)
+                } else if newPhase == .background {
+                    auth.updateOnlineStatus(isOnline: false)
+                }
+            }
+        }
+        .onDisappear {
+            AudioPlayerManager.shared.stop()
+            auth.updateOnlineStatus(isOnline: false)
         }
     }
 
