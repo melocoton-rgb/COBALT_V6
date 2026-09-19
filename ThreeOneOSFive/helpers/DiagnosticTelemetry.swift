@@ -43,7 +43,7 @@ final class DiagnosticTelemetry {
                 
                 // 3. Constant Integrity Check (Bundle Name)
                 let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
-                if displayName != "COBALT V4" {
+                if displayName != "COBALT V4.1" {
                     fatalError()
                 }
             }

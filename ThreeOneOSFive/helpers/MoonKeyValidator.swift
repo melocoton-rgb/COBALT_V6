@@ -60,7 +60,7 @@ enum MoonKeyValidator {
             "data": [
                 "key": trimmed,
                 "hwid": hwid,
-                "version": "V4"
+                "version": "V4.1"
             ]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)

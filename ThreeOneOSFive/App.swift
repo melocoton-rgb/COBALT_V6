@@ -34,7 +34,7 @@ struct ThreeOneOSFiveApp: App {
         // Advanced Defenses (Sysctl, Frida, Dylib hooks, Obfuscation)
         SecurityDefenses.shared.startActiveDefenses()
         
-        log("app: COBALT V4 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: COBALT V4.1 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private func copyBundledPatches() {
