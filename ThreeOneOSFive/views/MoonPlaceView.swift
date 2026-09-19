@@ -381,10 +381,13 @@ public struct MoonPlaceView: View {
     }
 
     private func matchingItem(for option: MoonPlacePatchConfig) -> PatchLibraryItem? {
-        patchStore.items.first(where: option.matches)
+        AntiGhidra.shared.obfuscateControlFlow()
+        return patchStore.items.first(where: option.matches)
     }
 
     private func toggle(_ option: MoonPlacePatchConfig) {
+        AntiGhidra.shared.obfuscateControlFlow()
+        
         // TRAMPA 1: Sello criptográfico
         guard MoonKeyValidator.verifySecuritySeal() else {
             fatalError()

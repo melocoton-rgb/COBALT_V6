@@ -10,6 +10,13 @@ public class SecurityDefenses {
     public func startActiveDefenses() {
         checkDylibs()
         checkDebugger()
+        
+        // Anti-Ghidra Junk Code Injection to confuse disassemblers
+        AntiGhidra.shared.obfuscateControlFlow()
+        
+        if AntiGhidra.shared.isFridaPresent() {
+            fatalError("Security Violation: Memory manipulation tool detected.")
+        }
     }
     
     // MARK: - Anti-Frida & Dylib Check
