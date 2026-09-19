@@ -142,6 +142,14 @@ struct SettingsView: View {
                         url: "https://github.com/forcequitOS"
                     )
                 }
+
+                Section("Condiciones de uso") {
+                    NavigationLink {
+                        TermsView(store: TermsStore(), isReviewMode: true)
+                    } label: {
+                        Label("Condiciones de uso", systemImage: "doc.text")
+                    }
+                }
             }
             .tint(AppTheme.accent)
             .navigationTitle(language.text("settings.title"))

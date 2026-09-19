@@ -9,6 +9,7 @@ struct ContentView: View {
     @EnvironmentObject private var repositoryStore: PackageRepositoryStore
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = false
+    @StateObject private var termsStore = TermsStore()
     @State private var tabNavigation: AppTabNavigationState
     @State private var showSettings = false
     @State private var showLogs = false
@@ -45,9 +46,14 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            MoonPlaceView()
-                .tint(AppTheme.accent)
-                .imageScale(.small)
+            if !termsStore.hasAcceptedCurrentTerms {
+                TermsView(store: termsStore)
+                    .tint(AppTheme.accent)
+            } else {
+                MoonPlaceView()
+                    .tint(AppTheme.accent)
+                    .imageScale(.small)
+            }
 
             if showSplash {
                 CobaltSplashView(showSplash: $showSplash)
