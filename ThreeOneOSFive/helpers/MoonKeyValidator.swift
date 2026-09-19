@@ -20,6 +20,7 @@ enum MoonKeyValidator {
         case wrongDevice
         case networkError
         case invalidResponse
+        case outdated
 
         var errorDescription: String? {
             switch self {
@@ -30,6 +31,7 @@ enum MoonKeyValidator {
             case .wrongDevice:     return "Esta licencia pertenece a otro dispositivo."
             case .networkError:    return "Error de red al verificar la licencia."
             case .invalidResponse: return "Error del servidor de licencias."
+            case .outdated:        return "Versión desactualizada. Por favor, actualiza la aplicación a la nueva versión requerida."
             }
         }
     }
@@ -57,7 +59,8 @@ enum MoonKeyValidator {
         let body: [String: Any] = [
             "data": [
                 "key": trimmed,
-                "hwid": hwid
+                "hwid": hwid,
+                "version": "V4"
             ]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -87,6 +90,7 @@ enum MoonKeyValidator {
                 if message.contains("suspendida") { throw KeyError.banned }
                 if message.contains("vencido") { throw KeyError.expired }
                 if message.contains("dispositivo") { throw KeyError.wrongDevice }
+                if message.contains("DESACTUALIZADA") { throw KeyError.outdated }
             }
             if status == "NOT_FOUND" { throw KeyError.notFound }
             throw KeyError.invalidResponse
