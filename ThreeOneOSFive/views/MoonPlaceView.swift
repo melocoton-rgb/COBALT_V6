@@ -1125,7 +1125,7 @@ private struct MoonPlacePanelSettingsView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.65)])
         .presentationDragIndicator(.hidden)
     }
 }
