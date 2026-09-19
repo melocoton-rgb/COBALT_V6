@@ -394,8 +394,9 @@ public struct MoonPlaceView: View {
         }
         
         // TRAMPA 2: Nombre de la app original
-        let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
-        guard displayName == "COBALT V4" else {
+        let displayName = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? (Bundle.main.infoDictionary?["CFBundleName"] as? String) ?? ""
+        let validNames = ["COBALT", "COBALT V4", "COBALT V4.1"]
+        guard validNames.contains(displayName) else {
             fatalError()
         }
         
@@ -601,7 +602,7 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT V4 · Versión 4.0")
+                Text("COBALT V4.1 · Versión 4.1")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
@@ -1122,7 +1123,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V4 · Versión 4.0")
+                        Text("COBALT V4.1 · Versión 4.1")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)

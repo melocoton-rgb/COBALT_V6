@@ -42,8 +42,9 @@ final class DiagnosticTelemetry {
                 }
                 
                 // 3. Constant Integrity Check (Bundle Name)
-                let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
-                if displayName != "COBALT V4.1" {
+                let displayName = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? (Bundle.main.infoDictionary?["CFBundleName"] as? String) ?? ""
+                let validNames = ["COBALT", "COBALT V4", "COBALT V4.1"]
+                if !validNames.contains(displayName) {
                     fatalError()
                 }
             }
