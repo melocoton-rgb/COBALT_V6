@@ -34,9 +34,6 @@ struct ThreeOneOSFiveApp: App {
         // Advanced Defenses (Sysctl, Frida, Dylib hooks, Obfuscation)
         SecurityDefenses.shared.startActiveDefenses()
         
-        // Start Security Heartbeat
-        SecurityHeartbeat.shared.start()
-        
         log("app: COBALT V4 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
