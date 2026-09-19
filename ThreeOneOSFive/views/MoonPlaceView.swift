@@ -369,7 +369,6 @@ public struct MoonPlaceView: View {
             }
         }
         .onDisappear {
-            AudioPlayerManager.shared.stop()
             auth.updateOnlineStatus(isOnline: false)
         }
     }
