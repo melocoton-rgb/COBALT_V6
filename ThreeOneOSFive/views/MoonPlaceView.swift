@@ -127,6 +127,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
                 do {
                     try await self.checkAccess()
                     self.isAuthenticated = true
+                    self.updateOnlineStatus(isOnline: true)
                 } catch {
                     self.errorMessage = error.localizedDescription
                     self.client.signOut(username: self.username)
