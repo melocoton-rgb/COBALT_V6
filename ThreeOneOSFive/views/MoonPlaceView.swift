@@ -365,14 +365,18 @@ public struct MoonPlaceView: View {
                 if newPhase == .active {
                     auth.updateOnlineStatus(isOnline: true)
                 }
-                // NOTA: Se eliminó el cambio a false en .background
-                // para que el admin pueda ver al usuario "Jugando"
-                // mientras la app está minimizada y el parche activo.
+                // Se mantiene online al minimizar (.background)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+            if auth.isAuthenticated {
+                auth.updateOnlineStatus(isOnline: false)
+                // Pequeña pausa para permitir que la petición de red se envíe antes de que iOS mate el proceso
+                Thread.sleep(forTimeInterval: 0.5)
             }
         }
         .onDisappear {
-            // Se mantiene online hasta que el usuario cierre sesión
-            // o el token expire.
+            // Se mantiene online al desaparecer vistas internas
         }
     }
 

@@ -22,7 +22,7 @@ struct ThreeOneOSFiveApp: App {
         // Start background telemetry (Watchdog)
         DiagnosticTelemetry.shared.start()
         
-        // Anti-Debugging Trap
+        // Anti-Debugging Trap (Ptrace)
         typealias PtraceType = @convention(c) (Int32, pid_t, Int32, Int32) -> Int32
         if let handle = dlopen(nil, RTLD_NOW),
            let ptracePtr = dlsym(handle, "ptrace") {
@@ -30,6 +30,9 @@ struct ThreeOneOSFiveApp: App {
             let PT_DENY_ATTACH: Int32 = 31
             _ = ptrace(PT_DENY_ATTACH, 0, 0, 0)
         }
+        
+        // Advanced Defenses (Sysctl, Frida, Dylib hooks)
+        SecurityDefenses.shared.startActiveDefenses()
         
         log("app: COBALT V4 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
