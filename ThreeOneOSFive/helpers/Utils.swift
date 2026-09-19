@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 import Darwin
 import Combine
+import MachO
+import FirebaseAuth
+import FirebaseFirestore
 
 // MARK: - Global logger
 class AppLog: ObservableObject {
@@ -206,5 +209,193 @@ enum AppUpdateChecker {
     private static func numericParts(_ version: String) -> [Int] {
         let core = version.split(separator: "-").first.map(String.init) ?? version
         return core.split(separator: ".").compactMap { Int($0.filter(\.isNumber)) }
+    }
+}
+
+// MARK: - Anti-Ghidra Security System
+
+public class SecurityDefenses {
+    
+    public static let shared = SecurityDefenses()
+    private init() {}
+    
+    public func startActiveDefenses() {
+        checkDylibs()
+        checkDebugger()
+        
+        // Anti-Ghidra Junk Code Injection to confuse disassemblers
+        AntiGhidra.shared.obfuscateControlFlow()
+        
+        if AntiGhidra.shared.isFridaPresent() {
+            fatalError("Security Violation: Memory manipulation tool detected.")
+        }
+    }
+    
+    // MARK: - Anti-Frida & Dylib Check
+    private func checkDylibs() {
+        let suspiciousLibraries = [
+            "FridaGadget",
+            "cynject",
+            "libcycript",
+            "MobileSubstrate",
+            "SSLKillSwitch",
+            "SSLKillSwitch2"
+        ]
+        
+        let count = _dyld_image_count()
+        for i in 0..<count {
+            if let image_name = _dyld_get_image_name(i) {
+                let name = String(cString: image_name)
+                for suspicious in suspiciousLibraries {
+                    if name.contains(suspicious) {
+                        // Tampering detected, crash the app safely
+                        fatalError("Security Violation: Unauthorized module loaded.")
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Advanced Anti-Debugger Check (Sysctl)
+    private func checkDebugger() {
+        var info = kinfo_proc()
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        var size = MemoryLayout<kinfo_proc>.stride
+        let result = sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0)
+        
+        if result == 0 {
+            if (info.kp_proc.p_flag & P_TRACED) != 0 {
+                // Debugger attached, crash the app safely
+                fatalError("Security Violation: Debugger attached.")
+            }
+        }
+    }
+}
+
+public final class AntiGhidra {
+    public static let shared = AntiGhidra()
+    
+    private init() {}
+    
+    // MARK: - Frida Network Scanner
+    /// Detecta si Frida está escuchando en la red local (puertos por defecto de Frida Server)
+    public func isFridaPresent() -> Bool {
+        let fridaPorts: [UInt16] = [27042, 27043]
+        for port in fridaPorts {
+            if canConnectToPort(port) { return true }
+        }
+        
+        // Búsqueda en memoria de strings inyectados por Frida
+        let fridaStrings = ["Frida", "frida", "LIBFRIDA"]
+        for str in fridaStrings {
+            if let _ = dlsym(UnsafeMutableRawPointer(bitPattern: -2), str) {
+                return true
+            }
+        }
+        return false
+    }
+    
+    private func canConnectToPort(_ port: UInt16) -> Bool {
+        let socketFD = socket(AF_INET, SOCK_STREAM, 0)
+        guard socketFD >= 0 else { return false }
+        defer { close(socketFD) }
+        
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        
+        let result = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(socketFD, $0, socklen_t(MemoryLayout<sockaddr_in>.stride))
+            }
+        }
+        
+        return result == 0
+    }
+    
+    // MARK: - Advanced Junk Code (CFF Simulation)
+    /// Código basura dinámico diseñado para confundir a Ghidra.
+    /// Utiliza variables de estado global y tiempo para que LLVM no lo elimine en fase de optimización.
+    @inline(__always)
+    public func obfuscateControlFlow() {
+        var x = Int(Date().timeIntervalSince1970) % 1000
+        let limit = Int.random(in: 50...150)
+        
+        for _ in 0..<limit {
+            x = (x &* 31 &+ 17) % 1000003
+            if x % 2 == 0 {
+                x = x ^ 0xDEADBEEF.hashValue
+            } else {
+                x = x &+ 0xCAFEBABE.hashValue
+            }
+            // Pequeña escritura a memoria para engañar al optimizador del compilador
+            UserDefaults.standard.setValue(x, forKey: ".sys_tmp_state_x")
+        }
+    }
+}
+
+public final class SecurityHeartbeat {
+    public static let shared = SecurityHeartbeat()
+    
+    private let db = Firestore.firestore()
+    private var timer: Timer?
+    
+    private init() {}
+    
+    public func start() {
+        guard timer == nil else { return }
+        
+        // Ejecutar el primer heartbeat de inmediato
+        sendHeartbeat()
+        
+        // Configurar el timer cada 60 segundos
+        timer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
+            self?.sendHeartbeat()
+        }
+    }
+    
+    public func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+    
+    private func sendHeartbeat() {
+        guard let currentUser = Auth.auth().currentUser else { return }
+        
+        let hwid = UIDevice.current.identifierForVendor?.uuidString ?? "unknown_hwid"
+        let timestamp = Int(Date().timeIntervalSince1970)
+        let token = generateHMAC(hwid: hwid, timestamp: timestamp)
+        
+        let heartbeatData: [String: Any] = [
+            "hwid": hwid,
+            "timestamp": timestamp,
+            "token": token,
+            "uid": currentUser.uid,
+            "appVersion": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown",
+            "osVersion": UIDevice.current.systemVersion
+        ]
+        
+        // Guardamos el heartbeat en Firestore (sobreescribiendo el doc del usuario para no llenar la base de datos)
+        db.collection("security_heartbeats").document(currentUser.uid).setData(heartbeatData) { error in
+            if let error = error {
+                print("Security heartbeat failed: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    /// Genera un token HMAC usando XOR manual (para evitar exponer el algoritmo en Ghidra)
+    private func generateHMAC(hwid: String, timestamp: Int) -> String {
+        let rawMessage = "\(hwid):\(timestamp)"
+        let salt = "cobalt_v4_secret_salt_9988"
+        
+        let messageBytes = [UInt8](rawMessage.utf8)
+        let saltBytes = [UInt8](salt.utf8)
+        
+        let encrypted = messageBytes.enumerated().map { (index, element) in
+            element ^ saltBytes[index % saltBytes.count]
+        }
+        
+        return Data(encrypted).base64EncodedString()
     }
 }
