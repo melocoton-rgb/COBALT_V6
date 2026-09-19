@@ -14,6 +14,7 @@ private enum MoonPlaceMode: String, CaseIterable, Identifiable {
 private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
     case aimbot = "Aimbot"
     case hologramas = "Hologramas"
+    case esp = "ESP"
     case hologramaPersonaje = "Holograma PJ"
     var id: String { rawValue }
 }
@@ -50,6 +51,8 @@ private enum MoonPlaceCatalog {
         .init(id: "v1f-holo-armas-rgb", nombre: "Holo armas (RGB)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         .init(id: "v1f-holo-armas-robotico", nombre: "Holo armas (Robótico Black)", categoria: .hologramas, archivo: "HOLO ARMAS ROBÓTICO BLACK FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
+        .init(id: "v1f-esp-lineas", nombre: "ESP Linea", categoria: .esp, archivo: "ANTENA ESP LINEAS FFTH.3105", icon: "antenna.radiowaves.left.and.right", mode: .v1f),
+        
         .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         
@@ -66,7 +69,7 @@ private enum MoonPlaceCatalog {
         .init(id: "v2fx-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
         .init(id: "v2fx-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
-        .init(id: "v2fx-holo-armas-bordes2", nombre: "Holo armas (Bordes 2)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES2 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-armas-bordes-nuevo", nombre: "Holo armas (Bordes Nuevo)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
         
         .init(id: "v2fx-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA  PERSONAJES FFMAX.3105", icon: "person.crop.circle.fill", mode: .v2fx)
     ]
@@ -325,7 +328,7 @@ public struct MoonPlaceView: View {
         
         // TRAMPA 2: Nombre de la app original
         let displayName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? ""
-        guard displayName == "COBALT V3" else {
+        guard displayName == "COBALT V4" else {
             fatalError()
         }
         
@@ -531,7 +534,7 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT V3 · Versión 3.0")
+                Text("COBALT V4 · Versión 4.0")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
@@ -1052,7 +1055,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V3 · Versión 3.0")
+                        Text("COBALT V4 · Versión 4.0")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)

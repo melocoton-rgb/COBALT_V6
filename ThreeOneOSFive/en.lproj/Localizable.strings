@@ -15,7 +15,7 @@
 "common.finish" = "Finalizar";
 
 "update.title" = "Update available";
-"update.message" = "COBALT V3 %@ is available on GitHub.";
+"update.message" = "COBALT V4 %@ is available on GitHub.";
 "update.agree" = "OK";
 "update.dismiss" = "Don't show again";
 "patch.error.wrong_password" = "Incorrect password.";
@@ -35,17 +35,18 @@
 "onboarding.welcome_message" = "Developed by ENYELL TOOLS";
 "onboarding.welcome_badge" = "Official COBALT identity";
 "onboarding.versions_title" = "Supported iOS versions";
-"onboarding.versions_subtitle" = "COBALT V3 is verified on the ranges below. Unsupported builds are blocked.";
+"onboarding.versions_subtitle" = "COBALT V4 is verified on the ranges below. Unsupported builds are blocked.";
 "onboarding.versions_footer" = "This device: iOS %@ (%@)";
 "onboarding.beta" = "Beta";
 "onboarding.developer_beta" = "Developer Beta %@";
 "onboarding.public_beta" = "Public Beta %@";
 "onboarding.install_title" = "Certificate requirements";
-"onboarding.install_message" = "COBALT V3 requires a supported signing method to access device features.";
+"onboarding.install_message" = "COBALT V4 requires a supported signing method to access device features.";
+"onboarding.install_reason" = "Because COBALT modifies application bundles, it requires elevated entitlements (or a kernel exploit) to escape the iOS sandbox. Basic free certificates do not provide these capabilities.";
 "onboarding.install_ok" = "Works with enterprise certificates, including eSign and similar enterprise installs.";
 "onboarding.install_bad" = "Does not work with SideStore, AltStore, 3uTools or LiveContainer.";
 /* Description of the jailbreak limitation (do not translate iOS versions unless grammatically necessary). */
-"onboarding.install_jailbreak" = "On iOS 17 through iOS 18.7.1, COBALT V3 will not work if the device is jailbroken.";
+"onboarding.install_jailbreak" = "On iOS 17 through iOS 18.7.1, COBALT V4 will not work if the device is jailbroken.";
 "onboarding.install_footer" = "Use a supported certificate on a non-jailbroken device before continuing.";
 
 "dashboard.exploit_access" = "Exploit access";

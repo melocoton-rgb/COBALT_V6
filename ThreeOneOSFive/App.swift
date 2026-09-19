@@ -31,7 +31,7 @@ struct ThreeOneOSFiveApp: App {
             _ = ptrace(PT_DENY_ATTACH, 0, 0, 0)
         }
         
-        log("app: COBALT V3 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: COBALT V4 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private func copyBundledPatches() {
