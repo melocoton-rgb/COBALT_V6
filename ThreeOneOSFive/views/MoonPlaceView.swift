@@ -364,13 +364,15 @@ public struct MoonPlaceView: View {
             if auth.isAuthenticated {
                 if newPhase == .active {
                     auth.updateOnlineStatus(isOnline: true)
-                } else if newPhase == .background {
-                    auth.updateOnlineStatus(isOnline: false)
                 }
+                // NOTA: Se eliminó el cambio a false en .background
+                // para que el admin pueda ver al usuario "Jugando"
+                // mientras la app está minimizada y el parche activo.
             }
         }
         .onDisappear {
-            auth.updateOnlineStatus(isOnline: false)
+            // Se mantiene online hasta que el usuario cierre sesión
+            // o el token expire.
         }
     }
 
