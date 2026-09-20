@@ -43,13 +43,13 @@ jobs:
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           mkdir -p dist
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/Payload" "dist/COBALT_V4.ipa"
+            "$RUNNER_TEMP/Payload" "dist/COBALT_V4.1.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: COBALT_V4-ipa
-          path: dist/COBALT_V4.ipa
+          name: COBALT_V4.1-ipa
+          path: dist/COBALT_V4.1.ipa
           if-no-files-found: error
 
       - name: Upload build log on failure
