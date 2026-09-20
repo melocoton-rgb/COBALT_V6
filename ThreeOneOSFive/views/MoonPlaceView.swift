@@ -322,6 +322,9 @@ public struct MoonPlaceView: View {
     @State private var selectedOption: MoonPlacePatchConfig?
     @State private var workingOptionID: String?
     @State private var message: String?
+    
+    // Heartbeat timer (5 minutos = 300 segundos)
+    let heartbeatTimer = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
 
     public init() {}
 
@@ -373,6 +376,11 @@ public struct MoonPlaceView: View {
                 auth.updateOnlineStatus(isOnline: false)
                 // Pequeña pausa para permitir que la petición de red se envíe antes de que iOS mate el proceso
                 Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        .onReceive(heartbeatTimer) { _ in
+            if auth.isAuthenticated && scenePhase == .active {
+                auth.updateOnlineStatus(isOnline: true)
             }
         }
         .onDisappear {
