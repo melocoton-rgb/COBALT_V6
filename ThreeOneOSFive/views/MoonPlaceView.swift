@@ -399,13 +399,6 @@ public struct MoonPlaceView: View {
             if !auth.isAuthenticated {
                 MoonPlaceLoginView(auth: auth)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if !MoonKeyValidator.verifySecuritySeal() {
-                Color.clear.onAppear { 
-                    Task { @MainActor in
-                        self.message = "Error: Invalid security seal"
-                        self.auth.logout()
-                    }
-                }
             } else if selectedMode == nil {
                 MoonPlaceModeView(auth: auth, selectedMode: $selectedMode)
                     .transition(.opacity)
