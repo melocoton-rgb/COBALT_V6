@@ -1531,6 +1531,7 @@ import SwiftUI
 struct CobaltColorPickerView: View {
     @ObservedObject private var store = AccentColorStore.shared
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var patchStore: PatchProjectStore
 
     @State private var selectedTab: Int = 0 // 0 = Acento, 1 = Fondo
     @State private var isRestoringAll = false
