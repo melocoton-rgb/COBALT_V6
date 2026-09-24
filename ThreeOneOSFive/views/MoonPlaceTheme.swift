@@ -37,8 +37,8 @@ enum MoonPlaceTheme {
     static let surfaceHighlight = Color.white.opacity(0.04)
     static let border = Color(hex: "#272B34")
 
-    static let accent = Color(hex: "#168BFF")
-    static let accentBlue = Color(hex: "#168BFF") // Unified accent
+    static var accent: Color { AccentColorStore.shared.accentColor }
+    static var accentBlue: Color { AccentColorStore.shared.accentColor } // Unified accent
     static let danger = Color(red: 0.95, green: 0.20, blue: 0.20)
     static let success = Color(red: 0.20, green: 0.90, blue: 0.40)
 

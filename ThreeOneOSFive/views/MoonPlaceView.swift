@@ -937,6 +937,7 @@ private struct MoonPlaceToggleRow: View {
         .onAppear { checkStatus() }
         .onChange(of: workingOptionID) { _ in checkStatus() }
         .onChange(of: items.count) { _ in checkStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ForceRefreshToggles"))) { _ in checkStatus() }
     }
     
     private func checkStatus() {
@@ -1006,7 +1007,7 @@ private struct MoonPlaceAccountBadge: View {
 
     private var subscriptionStatus: (label: String, color: Color, isActive: Bool) {
         guard let expiresAt = auth.expiresAt else {
-            return ("Sin expiración", .blue, true)
+            return ("Sin expiración", AccentColorStore.shared.accentColor, true)
         }
         return expiresAt > Date()
             ? ("Suscripción activa", .green, true)
@@ -1021,8 +1022,8 @@ private struct MoonPlaceAccountBadge: View {
     var body: some View {
         HStack(spacing: 16) {
             ZStack {
-                Circle().fill(Color.blue.opacity(0.2)).frame(width: 50, height: 50)
-                Image(systemName: "person.fill").font(.title2).foregroundStyle(.blue)
+                Circle().fill(AccentColorStore.shared.accentColor.opacity(0.2)).frame(width: 50, height: 50)
+                Image(systemName: "person.fill").font(.title2).foregroundStyle(AccentColorStore.shared.accentColor)
             }
             
             VStack(alignment: .leading, spacing: 4) {
@@ -1167,7 +1168,7 @@ private struct MoonPlacePanelSettingsView: View {
                 colors: [Color(red: 0.02, green: 0.05, blue: 0.12), Color(red: 0.01, green: 0.02, blue: 0.06)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             ).ignoresSafeArea()
-            RadialGradient(colors: [Color.blue.opacity(0.25), Color.clear], center: .topLeading, startRadius: 0, endRadius: 250).ignoresSafeArea()
+            RadialGradient(colors: [AccentColorStore.shared.accentColor.opacity(0.25), Color.clear], center: .topLeading, startRadius: 0, endRadius: 250).ignoresSafeArea()
 
             VStack(spacing: 0) {
                 // Handle
@@ -1654,7 +1655,8 @@ struct CobaltColorPickerView: View {
             await MainActor.run {
                 isRestoringAll = false
                 showRestoreSuccess = true
-                PatchProjectStore().reload()
+                self.patchStore.reload()
+                NotificationCenter.default.post(name: NSNotification.Name("ForceRefreshToggles"), object: nil)
             }
         }
     }
