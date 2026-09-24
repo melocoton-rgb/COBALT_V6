@@ -203,6 +203,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
     }
 
     private func apply(_ result: MoonPlaceAuthenticationResult) {
+        MoonKeyValidator.stampSecuritySeal()
         username = result.username
         phone = result.phone
         expiresAt = result.expiresAt
@@ -212,6 +213,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
     }
 
     func logout() {
+        MoonKeyValidator.removeSecuritySeal()
         updateOnlineStatus(isOnline: false)
         client.signOut(username: username)
         username = ""
@@ -391,6 +393,9 @@ public struct MoonPlaceView: View {
     public var body: some View {
         ZStack {
             MoonPlaceBackground()
+            .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ForceLogout"))) { _ in
+                auth.logout()
+            }
             if !auth.isAuthenticated {
                 MoonPlaceLoginView(auth: auth)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))

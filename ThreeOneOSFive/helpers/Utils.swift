@@ -225,7 +225,8 @@ public class SecurityDefenses {
         AntiGhidra.shared.obfuscateControlFlow()
         
         if AntiGhidra.shared.isFridaPresent() {
-            fatalError("Security Violation: Memory manipulation tool detected.")
+            NotificationCenter.default.post(name: NSNotification.Name("ForceLogout"), object: nil)
+            MoonKeyValidator.removeSecuritySeal()
         }
     }
     
@@ -247,7 +248,8 @@ public class SecurityDefenses {
                 for suspicious in suspiciousLibraries {
                     if name.contains(suspicious) {
                         // Tampering detected, crash the app safely
-                        fatalError("Security Violation: Unauthorized module loaded.")
+                        NotificationCenter.default.post(name: NSNotification.Name("ForceLogout"), object: nil)
+                        MoonKeyValidator.removeSecuritySeal()
                     }
                 }
             }
@@ -264,7 +266,8 @@ public class SecurityDefenses {
         if result == 0 {
             if (info.kp_proc.p_flag & P_TRACED) != 0 {
                 // Debugger attached, crash the app safely
-                fatalError("Security Violation: Debugger attached.")
+                NotificationCenter.default.post(name: NSNotification.Name("ForceLogout"), object: nil)
+                MoonKeyValidator.removeSecuritySeal()
             }
         }
     }

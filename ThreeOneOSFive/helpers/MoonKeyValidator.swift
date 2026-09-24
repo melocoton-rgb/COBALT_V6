@@ -123,7 +123,19 @@ enum MoonKeyValidator {
     /// Delegado a DiagnosticTelemetry que usa HMAC-SHA256.
     @inline(__always)
     static func verifySecuritySeal() -> Bool {
+        guard let seal = FirebaseTokenStore.load(service: "moon.place.security.seal", account: "default"),
+              seal == "V5.1_AUTHORIZED_SESSION" else {
+            return false
+        }
         return true
+    }
+
+    static func stampSecuritySeal() {
+        FirebaseTokenStore.save("V5.1_AUTHORIZED_SESSION", service: "moon.place.security.seal", account: "default")
+    }
+
+    static func removeSecuritySeal() {
+        FirebaseTokenStore.delete(service: "moon.place.security.seal", account: "default")
     }
 
     // bindHWID ya no se usa localmente. La Cloud Function lo hace en el servidor.
