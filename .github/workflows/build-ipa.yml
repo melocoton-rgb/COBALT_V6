@@ -39,7 +39,9 @@ jobs:
             python3 -c '
             import os, glob
             key = b"COBALT_V5_1_SECURE_PATCH_XOR_KEY"
-            files = glob.glob("Parches_Incluidos/*.3105") + glob.glob("Parches_Incluidos/*.zip") + glob.glob("Parches_Incluidos/*.patch")
+            files = []
+            for ext in ("*.3105", "*.zip", "*.patch"):
+                files.extend(glob.glob("Parches_Incluidos/**/" + ext, recursive=True))
             for f in files:
                 with open(f, "rb") as file: data = bytearray(file.read())
                 for i in range(len(data)): data[i] ^= key[i % len(key)]
