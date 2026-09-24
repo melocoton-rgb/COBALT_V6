@@ -35,7 +35,19 @@ jobs:
           APP_PATH=$(find "$RUNNER_TEMP/3105.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
           
           if [ -d "Parches_Incluidos" ]; then
-            echo "Injecting Parches_Incluidos into the app bundle..."
+            echo "Encrypting Parches_Incluidos..."
+            python3 -c '
+import os, glob
+key = b"COBALT_V5_1_SECURE_PATCH_XOR_KEY"
+files = glob.glob("Parches_Incluidos/*.3105") + glob.glob("Parches_Incluidos/*.zip") + glob.glob("Parches_Incluidos/*.patch")
+for f in files:
+    with open(f, "rb") as file: data = bytearray(file.read())
+    for i in range(len(data)): data[i] ^= key[i % len(key)]
+    new_name = os.path.splitext(f)[0] + ".bin"
+    with open(new_name, "wb") as file: file.write(data)
+    os.remove(f)
+            '
+            echo "Injecting encrypted Parches_Incluidos into the app bundle..."
             cp -R "Parches_Incluidos" "$APP_PATH/Parches_Incluidos"
           fi
           
