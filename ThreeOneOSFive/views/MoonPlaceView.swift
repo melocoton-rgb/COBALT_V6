@@ -47,14 +47,14 @@ private enum MoonPlaceCatalog {
         .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         .init(id: "v1f-aimbot-pecho-sa", nombre: "Aimbot pecho (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-holo-armas-rgb-1", nombre: "Holo armas (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 1 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-armas-rgb-2", nombre: "Holo armas (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 2 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-armas-rgb-3", nombre: "Holo armas (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 3 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-1", nombre: "Holograma (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-2", nombre: "Holograma (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-3", nombre: "Holograma (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
         .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         
-        // FREE FIRE MAX
+        .init(id: "v1f-antena-esp", nombre: "Antena ESP Lineas", categoria: .hologramas, archivo: "ANTENA ESP LINEAS FFTH.3105", icon: "antenna.radiowaves.left.and.right", mode: .v1f),`n`n          // FREE FIRE MAX
         .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         .init(id: "v2fx-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
@@ -1784,4 +1784,5 @@ struct CobaltColorPickerView: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
     }
 }
+
 
