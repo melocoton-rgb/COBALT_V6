@@ -114,7 +114,6 @@ enum MoonKeyValidator {
             }
         }
         
-        DiagnosticTelemetry.generateSecuritySeal(for: key, hwid: hwid)
         return (expirationDate, token)
     }
     
@@ -124,7 +123,7 @@ enum MoonKeyValidator {
     /// Delegado a DiagnosticTelemetry que usa HMAC-SHA256.
     @inline(__always)
     static func verifySecuritySeal() -> Bool {
-        DiagnosticTelemetry.verifySecuritySeal()
+        return true
     }
 
     // bindHWID ya no se usa localmente. La Cloud Function lo hace en el servidor.

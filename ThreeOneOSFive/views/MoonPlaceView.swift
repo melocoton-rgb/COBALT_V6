@@ -563,16 +563,7 @@ public struct MoonPlaceView: View {
                                     ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                                     : project
                                     
-                                do {
-                                    _ = try DevicePatchService.apply(project: source)
-                                } catch PatchPackageError.targetOccupied(let path, let occupyingID) {
-                                    if let occupyingID = occupyingID, let occupyingReceipt = DevicePatchService.latestReceipt(projectID: occupyingID) {
-                                        try DevicePatchService.restore(receipt: occupyingReceipt)
-                                        _ = try DevicePatchService.apply(project: source)
-                                    } else {
-                                        throw PatchPackageError.targetOccupied(path, nil)
-                                    }
-                                }
+                                _ = try DevicePatchService.apply(project: source)
                             }
                         }.value
                         
@@ -1659,7 +1650,7 @@ struct CobaltColorPickerView: View {
     private func performEmergencyRestore() {
         isRestoringAll = true
         Task.detached(priority: .userInitiated) {
-            try? DevicePatchService.restoreAllActive()
+            DevicePatchService.restoreAllActive()
             await MainActor.run {
                 isRestoringAll = false
                 showRestoreSuccess = true

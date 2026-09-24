@@ -79,12 +79,14 @@ enum DevicePatchService {
     static func restoreAllActive() {
         guard let backupRoot = try? PatchProjectLibrary.backupRootURL() else { return }
         let fileManager = FileManager.default
-        guard let enumerator = fileManager.enumerator(at: backupRoot, includingPropertiesForKeys: nil) else { return }
-        for case let url as URL in enumerator where url.pathExtension.lowercased() == "receipt" {
-            if let receipt = try? PatchTransactionReceipt(contentsOf: url) {
-                try? restore(receipt: receipt, allowChangedTargets: true)
-                log("app: force restored \(receipt.projectID) via panic button")
+        guard let projectDirectories = try? fileManager.contentsOfDirectory(at: backupRoot, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else { return }
+        for directory in projectDirectories {
+            guard let projectID = UUID(uuidString: directory.lastPathComponent),
+                  let receipt = latestReceipt(projectID: projectID) else {
+                continue
             }
+            try? restore(receipt: receipt, allowChangedTargets: true)
+            log("app: force restored \(receipt.projectID) via panic button")
         }
     }
 
