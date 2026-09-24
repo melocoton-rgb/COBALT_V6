@@ -54,7 +54,6 @@ private enum MoonPlaceCatalog {
         .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         
-        .init(id: "v1f-antena-esp", nombre: "Antena ESP Lineas", categoria: .hologramas, archivo: "ANTENA ESP LINEAS FFTH.3105", icon: "antenna.radiowaves.left.and.right", mode: .v1f),
 
           // FREE FIRE MAX
         .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
