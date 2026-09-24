@@ -43,28 +43,12 @@ struct ThreeOneOSFiveApp: App {
         let fileManager = FileManager.default
         guard let enumerator = fileManager.enumerator(at: bundlePatchesURL, includingPropertiesForKeys: nil) else { return }
         
-        let key = "COBALT_V5_1_SECURE_PATCH_XOR_KEY".data(using: .utf8)!
-        
-        for case let url as URL in enumerator where url.pathExtension.lowercased() == "bin" {
-            let originalName = url.deletingPathExtension().lastPathComponent
-            let destURL = destRoot.appendingPathComponent(originalName + ".3105")
+        for case let url as URL in enumerator where url.pathExtension.lowercased() == "3105" {
+            let destURL = destRoot.appendingPathComponent(url.lastPathComponent)
             
             if !fileManager.fileExists(atPath: destURL.path) {
-                if let encryptedData = try? Data(contentsOf: url) {
-                    var decryptedData = encryptedData
-                    decryptedData.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
-                        guard let ptr = bytes.bindMemory(to: UInt8.self).baseAddress else { return }
-                        key.withUnsafeBytes { keyBytes in
-                            guard let keyPtr = keyBytes.bindMemory(to: UInt8.self).baseAddress else { return }
-                            let keyLen = key.count
-                            for i in 0..<encryptedData.count {
-                                ptr[i] ^= keyPtr[i % keyLen]
-                            }
-                        }
-                    }
-                    try? decryptedData.write(to: destURL)
-                    log("app: securely decrypted and copied patch \(destURL.lastPathComponent)")
-                }
+                try? fileManager.copyItem(at: url, to: destURL)
+                log("app: copied bundled patch \(url.lastPathComponent)")
             }
         }
     }
