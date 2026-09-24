@@ -320,12 +320,6 @@ public final class AntiGhidra {
     /// Utiliza variables de estado global y tiempo para que LLVM no lo elimine en fase de optimización.
     @inline(__always)
     public func obfuscateControlFlow() {
-    // Obfuscation removed to prevent system daemon I/O lag
-} else {
-                x = x &+ 0xCAFEBABE.hashValue
-            }
-            // Pequeña escritura a memoria para engañar al optimizador del compilador
-            UserDefaults.standard.setValue(x, forKey: ".sys_tmp_state_x")
-        }
+        // Obfuscation removed to prevent system daemon I/O lag
     }
 }
