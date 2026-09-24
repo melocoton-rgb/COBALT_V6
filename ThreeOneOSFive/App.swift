@@ -20,7 +20,6 @@ struct ThreeOneOSFiveApp: App {
         copyBundledPatches()
         
         // Start background telemetry (Watchdog)
-        DiagnosticTelemetry.shared.start()
         
         // Anti-Debugging Trap (Ptrace)
         typealias PtraceType = @convention(c) (Int32, pid_t, Int32, Int32) -> Int32
