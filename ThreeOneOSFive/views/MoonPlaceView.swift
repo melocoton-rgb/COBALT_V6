@@ -609,7 +609,16 @@ private struct MoonPlaceLoginView: View {
     @ObservedObject var auth: MoonPlaceAuthStore
 
     @State private var key = ""
-    @AppStorage("savedLicenseKey") private var savedLicenseKey = ""
+    private var savedLicenseKey: String {
+        get { FirebaseTokenStore.load(service: "moon.place.licenseKey", account: "default") ?? "" }
+        nonmutating set { 
+            if newValue.isEmpty {
+                FirebaseTokenStore.delete(service: "moon.place.licenseKey", account: "default")
+            } else {
+                FirebaseTokenStore.save(newValue, service: "moon.place.licenseKey", account: "default")
+            }
+        }
+    }
     @State private var rememberKey = true
 
     var body: some View {
