@@ -320,14 +320,8 @@ public final class AntiGhidra {
     /// Utiliza variables de estado global y tiempo para que LLVM no lo elimine en fase de optimización.
     @inline(__always)
     public func obfuscateControlFlow() {
-        var x = Int(Date().timeIntervalSince1970) % 1000
-        let limit = Int.random(in: 50...150)
-        
-        for _ in 0..<limit {
-            x = (x &* 31 &+ 17) % 1000003
-            if x % 2 == 0 {
-                x = x ^ 0xDEADBEEF.hashValue
-            } else {
+    // Obfuscation removed to prevent system daemon I/O lag
+} else {
                 x = x &+ 0xCAFEBABE.hashValue
             }
             // Pequeña escritura a memoria para engañar al optimizador del compilador
