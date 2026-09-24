@@ -21,7 +21,7 @@ jobs:
         run: |
           xcodebuild archive \
             -project ThreeOneOSFive.xcodeproj \
-            -scheme "COBALT V4" \
+            -scheme "COBALT V5.1" \
             -configuration Release \
             -sdk iphoneos \
             -archivePath "$RUNNER_TEMP/3105.xcarchive" \

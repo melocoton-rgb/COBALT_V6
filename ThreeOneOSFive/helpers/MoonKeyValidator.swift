@@ -4,10 +4,10 @@ import UIKit
 /// Validates a Moon Place license key against the Firebase Firestore database.
 /// This file is the only addition made to the original project for key-based access control.
 enum MoonKeyValidator {
+    static var lastUpdateUrl: String? = nil
 
     // MARK: - Configuration
-
-    private static let firebaseApiKey = "AIzaSyADR8MgW6mknGWDBlZYXO3QpdNLAQDeiDY"
+    
     private static let cloudFunctionURL = "https://adminenyellalex.netlify.app/.netlify/functions/validateLicense"
 
     // MARK: - Error
@@ -60,7 +60,7 @@ enum MoonKeyValidator {
             "data": [
                 "key": trimmed,
                 "hwid": hwid,
-                "version": "V4.1"
+                "version": "V5.1"
             ]
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -85,6 +85,9 @@ enum MoonKeyValidator {
         if let error = json["error"] as? [String: Any] {
             let message = error["message"] as? String ?? "Error desconocido"
             let status = error["status"] as? String ?? ""
+            if let uUrl = error["updateUrl"] as? String, !uUrl.isEmpty { MoonKeyValidator.lastUpdateUrl = uUrl }
+            // Outdated: servidor responde UPGRADE_REQUIRED (426) o PERMISSION_DENIED con mensaje DESACTUALIZADA
+            if status == "UPGRADE_REQUIRED" { throw KeyError.outdated }
             if status == "PERMISSION_DENIED" {
                 if message.contains("MANTENIMIENTO") { throw KeyError.maintenance }
                 if message.contains("suspendida") { throw KeyError.banned }
@@ -111,30 +114,23 @@ enum MoonKeyValidator {
             }
         }
         
-        generateSecuritySeal(for: key, hwid: hwid)
+        DiagnosticTelemetry.generateSecuritySeal(for: key, hwid: hwid)
         return (expirationDate, token)
     }
     
     // MARK: - Anti-Crack Security Seal
     
-    /// Genera un sello criptográfico que verifica que el inicio de sesión fue genuino.
-    @inline(__always)
-    private static func generateSecuritySeal(for key: String, hwid: String) {
-        let rawSeal = "\(key)-\(hwid)-\(Date().timeIntervalSince1970)"
-        let encodedSeal = Data(rawSeal.utf8).base64EncodedString()
-        UserDefaults.standard.set(encodedSeal, forKey: "moon.place.security.seal.v3")
-    }
-    
-    /// Valida que la sesión no haya sido forzada brincándose el login.
+    /// Verifica que la sesión no haya sido forzada brincándose el login.
+    /// Delegado a DiagnosticTelemetry que usa HMAC-SHA256.
     @inline(__always)
     static func verifySecuritySeal() -> Bool {
-        guard let seal = UserDefaults.standard.string(forKey: "moon.place.security.seal.v3"), !seal.isEmpty else {
-            return false
-        }
-        return true
+        DiagnosticTelemetry.verifySecuritySeal()
     }
 
     // bindHWID ya no se usa localmente. La Cloud Function lo hace en el servidor.
 }
+
+
+
 
 

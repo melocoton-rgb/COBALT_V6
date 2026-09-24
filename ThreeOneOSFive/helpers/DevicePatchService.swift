@@ -75,6 +75,19 @@ enum DevicePatchService {
         return PatchTransaction.latestReceipt(projectID: projectID, backupRoot: backupRoot)
     }
 
+
+    static func restoreAllActive() {
+        guard let backupRoot = try? PatchProjectLibrary.backupRootURL() else { return }
+        let fileManager = FileManager.default
+        guard let enumerator = fileManager.enumerator(at: backupRoot, includingPropertiesForKeys: nil) else { return }
+        for case let url as URL in enumerator where url.pathExtension.lowercased() == "receipt" {
+            if let receipt = try? PatchTransactionReceipt(contentsOf: url) {
+                try? restore(receipt: receipt, allowChangedTargets: true)
+                log("app: force restored \(receipt.projectID) via panic button")
+            }
+        }
+    }
+
     private static func orderedBundleIdentifiers(in project: PatchProject) -> [String] {
         project.allBundleIdentifiers
     }
@@ -95,3 +108,4 @@ enum DevicePatchService {
         return try operation(roots)
     }
 }
+

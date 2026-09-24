@@ -47,11 +47,9 @@ private enum MoonPlaceCatalog {
         .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         .init(id: "v1f-aimbot-pecho-sa", nombre: "Aimbot pecho (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-armas-rgb", nombre: "Holo armas (RGB)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-armas-robotico", nombre: "Holo armas (Robótico Black)", categoria: .hologramas, archivo: "HOLO ARMAS ROBÓTICO BLACK FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        
-        .init(id: "v1f-esp-lineas", nombre: "ESP Linea", categoria: .esp, archivo: "ANTENA ESP LINEAS FFTH.3105", icon: "antenna.radiowaves.left.and.right", mode: .v1f),
+        .init(id: "v1f-holo-armas-rgb-1", nombre: "Holo armas (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 1 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-armas-rgb-2", nombre: "Holo armas (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 2 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-armas-rgb-3", nombre: "Holo armas (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS RGB 3 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
         .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
@@ -71,6 +69,10 @@ private enum MoonPlaceCatalog {
         .init(id: "v2fx-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
         .init(id: "v2fx-holo-armas-bordes-nuevo", nombre: "Holo armas (Bordes Nuevo)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
         
+        .init(id: "v2fx-holo-rgb-1", nombre: "Holograma (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-rgb-2", nombre: "Holograma (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-rgb-3", nombre: "Holograma (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        
         .init(id: "v2fx-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA  PERSONAJES FFMAX.3105", icon: "person.crop.circle.fill", mode: .v2fx)
     ]
 }
@@ -84,6 +86,12 @@ private final class MoonPlaceAuthStore: ObservableObject {
     @Published var expiresAt: Date?
     @Published var errorMessage: String?
     @Published var isWorking = false
+    @Published var announcementMessage: String?
+    @Published var announcementLevel: String = "info"
+    @Published var announcementEnabled: Bool = false
+    @Published var supportUrl: String?
+    /// URL de descarga cuando la clave requiere actualizar la app.
+    @Published var loginUpdateUrl: String?
     /// UID del documento en Firestore (= el ID real del doc de licencia).
     /// Se obtiene del JWT del custom token y se usa en checkAccess() para
     /// construir el path correcto a /keys/{uid}.
@@ -126,6 +134,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
                 // Verificar baneos/mantenimiento en tiempo real al abrir la app
                 do {
                     try await self.checkAccess()
+                    await self.fetchGlobalSettings()
                     self.isAuthenticated = true
                     self.updateOnlineStatus(isOnline: true)
                 } catch {
@@ -161,8 +170,15 @@ private final class MoonPlaceAuthStore: ObservableObject {
                 if let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: result.username) {
                     self.firestoreDocUID = Self.extractUID(from: idToken) ?? result.username
                 }
+                await self.fetchGlobalSettings()
                 apply(result)
                 updateOnlineStatus(isOnline: true)
+            } catch let keyErr as MoonKeyValidator.KeyError {
+                isWorking = false
+                errorMessage = keyErr.errorDescription
+                if keyErr == .outdated {
+                    self.loginUpdateUrl = MoonKeyValidator.lastUpdateUrl
+                }
             } catch {
                 isWorking = false
                 errorMessage = error.localizedDescription
@@ -311,6 +327,44 @@ private final class MoonPlaceAuthStore: ObservableObject {
             }
         }
     }
+
+    func fetchGlobalSettings() async {
+        guard let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/settings/global") else { return }
+        guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else { return }
+        
+        var request = URLRequest(url: docURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else { return }
+            
+            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let fields = json["fields"] as? [String: Any] {
+                
+                await MainActor.run {
+                    if let msg = fields["announcementMessage"] as? [String: Any], let str = msg["stringValue"] as? String {
+                        self.announcementMessage = str
+                    }
+                    if let lvl = fields["announcementLevel"] as? [String: Any], let str = lvl["stringValue"] as? String {
+                        self.announcementLevel = str
+                    }
+                    if let enabled = fields["announcementEnabled"] as? [String: Any], let boolVal = enabled["booleanValue"] as? Bool {
+                        self.announcementEnabled = boolVal
+                    }
+                    if let support = fields["supportUrl"] as? [String: Any], let str = support["stringValue"] as? String {
+                        self.supportUrl = str
+                    }
+                    if let patchPw = fields["patchPassword"] as? [String: Any], let str = patchPw["stringValue"] as? String {
+                        UserDefaults.standard.set(str, forKey: "cobalt_patch_password")
+                    }
+                }
+            }
+        } catch {
+            print("Failed to fetch global settings:", error)
+        }
+    }
 }
 
 public struct MoonPlaceView: View {
@@ -322,7 +376,12 @@ public struct MoonPlaceView: View {
     @State private var selectedOption: MoonPlacePatchConfig?
     @State private var workingOptionID: String?
     @State private var message: String?
-    
+    @State private var updateUrl: String?
+    @State private var showColorPicker = false
+    @State private var showAnnouncement = false
+    @AppStorage("lastSeenAnnouncement") private var lastSeenAnnouncement = ""
+    @ObservedObject private var accentStore = AccentColorStore.shared
+
     // Heartbeat timer (5 minutos = 300 segundos)
     let heartbeatTimer = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
 
@@ -335,8 +394,12 @@ public struct MoonPlaceView: View {
                 MoonPlaceLoginView(auth: auth)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else if !MoonKeyValidator.verifySecuritySeal() {
-                // TRAMPA VISUAL: Si forzaron el login pero no hay sello, no dibujamos la UI y provocamos un Crash
-                Color.clear.onAppear { fatalError() }
+                Color.clear.onAppear { 
+                    Task { @MainActor in
+                        self.message = "Error: Invalid security seal"
+                        self.auth.logout()
+                    }
+                }
             } else if selectedMode == nil {
                 MoonPlaceModeView(auth: auth, selectedMode: $selectedMode)
                     .transition(.opacity)
@@ -348,9 +411,24 @@ public struct MoonPlaceView: View {
                     isBusy: patchStore.isBusy,
                     workingOptionID: workingOptionID,
                     onBack: { selectedMode = nil },
-                    onToggle: toggle
+                    onToggle: toggle,
+                    onColorPicker: { showColorPicker = true }
                 )
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
+        }
+        .overlay {
+            if showAnnouncement, let msg = auth.announcementMessage, auth.announcementEnabled {
+                MoonPlaceAnnouncementModal(
+                    message: msg,
+                    level: auth.announcementLevel,
+                    onDismiss: {
+                        let impact = UIImpactFeedbackGenerator(style: .medium)
+                        impact.impactOccurred()
+                        lastSeenAnnouncement = msg
+                        withAnimation { showAnnouncement = false }
+                    }
+                )
             }
         }
         .animation(.easeInOut(duration: 0.35), value: auth.isAuthenticated)
@@ -358,17 +436,43 @@ public struct MoonPlaceView: View {
         .sheet(item: $selectedOption) { option in
             MoonPlacePatchInfoView(option: option, item: matchingItem(for: option))
         }
-        .alert("COBALT", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK") { message = nil }
+        .sheet(isPresented: $showColorPicker) {
+            CobaltColorPickerView()
+        }
+        .alert("COBALT", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil; updateUrl = nil } })) {
+            if let updateUrl = updateUrl, let url = URL(string: updateUrl) {
+                Button("Actualizar") {
+                    UIApplication.shared.open(url)
+                    message = nil
+                    self.updateUrl = nil
+                }
+            } else {
+                Button("OK", role: .cancel) { message = nil; updateUrl = nil }
+            }
         } message: {
             Text(message ?? "")
+        }
+        .onChange(of: auth.errorMessage) { msg in
+            if let msg = msg {
+                if let urlString = auth.loginUpdateUrl {
+                    updateUrl = urlString
+                    message = "Versión desactualizada. Por favor, actualiza la aplicación a la nueva versión requerida."
+                    auth.loginUpdateUrl = nil
+                } else {
+                    message = msg
+                }
+                auth.errorMessage = nil
+            }
         }
         .onChange(of: scenePhase) { newPhase in
             if auth.isAuthenticated {
                 if newPhase == .active {
                     auth.updateOnlineStatus(isOnline: true)
+                    Task { await auth.fetchGlobalSettings() }
+                } else if newPhase == .background {
+                    // Poner offline correctamente al minimizar
+                    auth.updateOnlineStatus(isOnline: false)
                 }
-                // Se mantiene online al minimizar (.background)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
@@ -381,10 +485,28 @@ public struct MoonPlaceView: View {
         .onReceive(heartbeatTimer) { _ in
             if auth.isAuthenticated && scenePhase == .active {
                 auth.updateOnlineStatus(isOnline: true)
+                Task { await auth.fetchGlobalSettings() }
             }
+        }
+        .onAppear {
+            checkAnnouncement(msg: auth.announcementMessage, enabled: auth.announcementEnabled)
+        }
+        .onChange(of: auth.announcementMessage) { msg in
+            checkAnnouncement(msg: msg, enabled: auth.announcementEnabled)
+        }
+        .onChange(of: auth.announcementEnabled) { enabled in
+            checkAnnouncement(msg: auth.announcementMessage, enabled: enabled)
         }
         .onDisappear {
             // Se mantiene online al desaparecer vistas internas
+        }
+    }
+
+    private func checkAnnouncement(msg: String?, enabled: Bool) {
+        if let msg = msg, enabled, lastSeenAnnouncement != msg, auth.isAuthenticated {
+            withAnimation { showAnnouncement = true }
+        } else if !enabled || (msg != nil && lastSeenAnnouncement == msg) {
+            withAnimation { showAnnouncement = false }
         }
     }
 
@@ -398,14 +520,22 @@ public struct MoonPlaceView: View {
         
         // TRAMPA 1: Sello criptográfico
         guard MoonKeyValidator.verifySecuritySeal() else {
-            fatalError()
+            Task { @MainActor in
+                self.message = "Error: Invalid security seal"
+                self.auth.logout()
+            }
+            return
         }
         
         // TRAMPA 2: Nombre de la app original
         let displayName = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? (Bundle.main.infoDictionary?["CFBundleName"] as? String) ?? ""
-        let validNames = ["COBALT", "COBALT V4", "COBALT V4.1"]
+        let validNames = ["COBALT", "COBALT V5.1", "COBALT V5.1", "COBALT V5.1"]
         guard validNames.contains(displayName) else {
-            fatalError()
+            Task { @MainActor in
+                self.message = "Error: App has been modified"
+                self.auth.logout()
+            }
+            return
         }
         
         guard let item = matchingItem(for: option), let project = item.project else {
@@ -419,24 +549,42 @@ public struct MoonPlaceView: View {
             do {
                 // TRAMPA 3: Verificación en tiempo real contra el servidor
                 try await auth.checkAccess()
-                
-                if let receipt = DevicePatchService.latestReceipt(projectID: project.id) {
-                    try DevicePatchService.restore(receipt: receipt)
-                } else {
-                    let source = item.summary.schemaVersion >= 2 && item.canInspectContents
-                        ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
-                        : project
-                    _ = try DevicePatchService.apply(project: source)
-                }
-                await MainActor.run {
-                    patchStore.reload()
-                    workingOptionID = nil
-                }
+                        
+                        let itemID = item.id
+                        let schemaVersion = item.summary.schemaVersion
+                        let canInspect = item.canInspectContents
+                        
+                        try await Task.detached {
+                            if let receipt = DevicePatchService.latestReceipt(projectID: itemID) {
+                                try DevicePatchService.restore(receipt: receipt)
+                            } else {
+                                let source = schemaVersion >= 2 && canInspect
+                                    ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
+                                    : project
+                                    
+                                do {
+                                    _ = try DevicePatchService.apply(project: source)
+                                } catch PatchPackageError.targetOccupied(let path, let occupyingID) {
+                                    if let occupyingID = occupyingID, let occupyingReceipt = DevicePatchService.latestReceipt(projectID: occupyingID) {
+                                        try DevicePatchService.restore(receipt: occupyingReceipt)
+                                        _ = try DevicePatchService.apply(project: source)
+                                    } else {
+                                        throw PatchPackageError.targetOccupied(path, nil)
+                                    }
+                                }
+                            }
+                        }.value
+                        
+                        await MainActor.run {
+                            patchStore.reload()
+                            workingOptionID = nil
+                        }
             } catch let error as MoonKeyValidator.KeyError {
                 await MainActor.run {
                     workingOptionID = nil
                     message = error.errorDescription
-                    if error == .banned || error == .expired || error == .maintenance {
+                    if error == .outdated { self.updateUrl = MoonKeyValidator.lastUpdateUrl }
+                    if error == .banned || error == .expired || error == .maintenance || error == .outdated {
                         auth.logout() // Revocar acceso inmediatamente
                     }
                 }
@@ -456,9 +604,10 @@ public struct MoonPlaceView: View {
 }
 
 private struct MoonPlaceBackground: View {
+    @ObservedObject private var store = AccentColorStore.shared
     var body: some View {
         ZStack {
-            MoonPlaceTheme.background
+            store.bgColor
                 .ignoresSafeArea()
         }
     }
@@ -610,7 +759,7 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT V4.1 · Versión 4.1")
+                Text("COBALT V5.1 · Versión 5.1")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
@@ -630,6 +779,7 @@ private struct MoonPlaceSelectorView: View {
     let workingOptionID: String?
     let onBack: () -> Void
     let onToggle: (MoonPlacePatchConfig) -> Void
+    let onColorPicker: () -> Void
 
     @State private var activeTab: MoonPlaceCategory = .aimbot
 
@@ -656,8 +806,20 @@ private struct MoonPlaceSelectorView: View {
                             .tracking(2)
                     }
                     Spacer()
-                    // Dummy spacer to balance HStack since we removed settings button
-                    Color.clear.frame(width: 44, height: 44)
+                    // Color picker button
+                    Button {
+                        onColorPicker()
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(AccentColorStore.shared.accentColor.opacity(0.15))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "paintpalette.fill")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(AccentColorStore.shared.accentColor)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
                 .foregroundStyle(.white)
                 
@@ -741,10 +903,9 @@ private struct MoonPlaceToggleRow: View {
     let isBusy: Bool
     let onToggle: (MoonPlacePatchConfig) -> Void
     
+    @State private var isApplied: Bool = false
+    
     var body: some View {
-        let item = items.first(where: option.matches)
-        let isApplied = item != nil && DevicePatchService.latestReceipt(projectID: item!.id) != nil
-        
         HStack(spacing: 16) {
             Image(systemName: option.icon)
                 .font(.title2)
@@ -781,6 +942,27 @@ private struct MoonPlaceToggleRow: View {
         .padding(16)
         .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
+        .onAppear { checkStatus() }
+        .onChange(of: workingOptionID) { _ in checkStatus() }
+        .onChange(of: items.count) { _ in checkStatus() }
+    }
+    
+    private func checkStatus() {
+        Task {
+            if let item = items.first(where: option.matches) {
+                let projectID = item.id
+                let applied = await Task.detached {
+                    DevicePatchService.latestReceipt(projectID: projectID) != nil
+                }.value
+                await MainActor.run {
+                    self.isApplied = applied
+                }
+            } else {
+                await MainActor.run {
+                    self.isApplied = false
+                }
+            }
+        }
     }
 }
 
@@ -1131,7 +1313,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V4.1 · Versión 4.1")
+                        Text("COBALT V5.1 · Versión 5.1")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)
@@ -1145,3 +1327,461 @@ private struct MoonPlacePanelSettingsView: View {
         .presentationDragIndicator(.hidden)
     }
 }
+
+private struct MoonPlaceAnnouncementModal: View {
+    let message: String
+    let level: String
+    let onDismiss: () -> Void
+    
+    var iconName: String {
+        switch level {
+        case "danger": return "exclamationmark.triangle.fill"
+        case "success": return "checkmark.seal.fill"
+        default: return "info.circle.fill"
+        }
+    }
+    
+    var iconColor: Color {
+        switch level {
+        case "danger": return .red
+        case "success": return .green
+        default: return MoonPlaceTheme.accentBlue
+        }
+    }
+    
+    var title: String {
+        switch level {
+        case "danger": return "¡ATENCIÓN!"
+        case "success": return "¡BUENAS NOTICIAS!"
+        default: return "ANUNCIO DEL SERVIDOR"
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.8)
+                .ignoresSafeArea()
+                .blur(radius: 10)
+            
+            VStack(spacing: 24) {
+                Image(systemName: iconName)
+                    .font(.system(size: 48, weight: .black))
+                    .foregroundStyle(iconColor)
+                    .shadow(color: iconColor.opacity(0.5), radius: 10, x: 0, y: 5)
+                
+                Text(title)
+                    .font(.title2.weight(.black))
+                    .foregroundStyle(.white)
+                    .tracking(2)
+                
+                Text(message)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(MoonPlaceTheme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                
+                Button(action: onDismiss) {
+                    Text("ENTENDIDO")
+                        .font(.headline.weight(.black))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(iconColor, in: RoundedRectangle(cornerRadius: 16))
+                        .shadow(color: iconColor.opacity(0.3), radius: 8, x: 0, y: 4)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+            }
+            .padding(32)
+            .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(MoonPlaceTheme.border, lineWidth: 1))
+            .padding(24)
+            .frame(maxWidth: 400)
+        }
+        .zIndex(100)
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// --- V5 INJECTED COMPONENTS ---
+
+
+import SwiftUI
+import Combine
+
+// MARK: - Preset accent colors for COBALT
+
+struct CobaltColorPreset: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let hex: String
+    var color: Color { Color(hex: hex) }
+}
+
+extension CobaltColorPreset {
+    static let presets: [CobaltColorPreset] = [
+        // Blues
+        .init(id: "cobalt_blue",  name: "Cobalt",   hex: "#168BFF"),
+        .init(id: "ice_blue",     name: "Ice",       hex: "#00C8FF"),
+        .init(id: "navy",         name: "Navy",      hex: "#3D5AFE"),
+        // Purples
+        .init(id: "violet",       name: "Violet",    hex: "#A855F7"),
+        .init(id: "neon_purple",  name: "Neon",      hex: "#D946EF"),
+        .init(id: "lavender",     name: "Lavender",  hex: "#818CF8"),
+        // Reds / Pinks
+        .init(id: "crimson",      name: "Crimson",   hex: "#EF4444"),
+        .init(id: "rose",         name: "Rose",      hex: "#FB7185"),
+        .init(id: "hot_pink",     name: "Pink",      hex: "#FF0099"),
+        // Oranges / Yellows
+        .init(id: "orange",       name: "Orange",    hex: "#F97316"),
+        .init(id: "amber",        name: "Amber",     hex: "#F59E0B"),
+        .init(id: "gold",         name: "Gold",      hex: "#EAB308"),
+        // Greens / Cyans
+        .init(id: "emerald",      name: "Emerald",   hex: "#10B981"),
+        .init(id: "lime",         name: "Lime",      hex: "#84CC16"),
+        .init(id: "cyan",         name: "Cyan",      hex: "#06B6D4"),
+        // Neutrals
+        .init(id: "silver",       name: "Silver",    hex: "#94A3B8"),
+        .init(id: "white",        name: "White",     hex: "#F1F5F9"),
+    ]
+}
+
+// MARK: - Accent Color Manager
+
+extension CobaltColorPreset {
+    static let bgPresets: [CobaltColorPreset] = [
+        // Clsicos
+        .init(id: "bg_dark", name: "Classic", hex: "#08090B"),
+        .init(id: "bg_onyx", name: "Onyx", hex: "#141518"),
+        .init(id: "bg_charcoal", name: "Charcoal", hex: "#1C1E24"),
+        // Azules / Navy
+        .init(id: "bg_midnight", name: "Midnight", hex: "#0B0F19"),
+        .init(id: "bg_navy", name: "Dark Navy", hex: "#050B14"),
+        .init(id: "bg_ocean", name: "Abyss", hex: "#04101A"),
+        .init(id: "bg_indigo", name: "Deep Indigo", hex: "#0A0B1E"),
+        // Morados / Prpuras
+        .init(id: "bg_deep_purple", name: "Deep Purple", hex: "#11091A"),
+        .init(id: "bg_plum", name: "Plum", hex: "#1E0F1E"),
+        // Verdes
+        .init(id: "bg_emerald", name: "Dark Emerald", hex: "#06140D"),
+        .init(id: "bg_forest", name: "Forest", hex: "#09170E"),
+        // Rojos / Naranjas
+        .init(id: "bg_crimson", name: "Dark Blood", hex: "#1A0808"),
+        .init(id: "bg_maroon", name: "Maroon", hex: "#1E0B0B"),
+        .init(id: "bg_chocolate", name: "Cocoa", hex: "#170D08"),
+        // Extra
+        .init(id: "bg_gold_dark", name: "Dark Gold", hex: "#1A150A")
+    ]
+}
+
+final class AccentColorStore: ObservableObject {
+    static let shared = AccentColorStore()
+
+    private let storageKey = "cobalt.accent.color.preset.id"
+    private let bgStorageKey = "cobalt.bg.color.preset.id"
+
+    @Published private(set) var current: CobaltColorPreset
+    @Published private(set) var currentBg: CobaltColorPreset
+
+    private init() {
+        let savedID = UserDefaults.standard.string(forKey: "cobalt.accent.color.preset.id") ?? "cobalt_blue"
+        current = CobaltColorPreset.presets.first { $0.id == savedID } ?? CobaltColorPreset.presets[0]
+
+        let savedBgID = UserDefaults.standard.string(forKey: "cobalt.bg.color.preset.id") ?? "bg_dark"
+        currentBg = CobaltColorPreset.bgPresets.first { $0.id == savedBgID } ?? CobaltColorPreset.bgPresets[0]
+    }
+
+    func select(_ preset: CobaltColorPreset) {
+        current = preset
+        UserDefaults.standard.set(preset.id, forKey: storageKey)
+    }
+
+    func selectBg(_ preset: CobaltColorPreset) {
+        currentBg = preset
+        UserDefaults.standard.set(preset.id, forKey: bgStorageKey)
+    }
+
+    var accentColor: Color { current.color }
+    var bgColor: Color { currentBg.color }
+}
+
+
+
+
+
+
+
+
+
+
+import SwiftUI
+
+struct CobaltColorPickerView: View {
+    @ObservedObject private var store = AccentColorStore.shared
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedTab: Int = 0 // 0 = Acento, 1 = Fondo
+    @State private var isRestoringAll = false
+    @State private var showRestoreConfirmation = false
+    @State private var showRestoreSuccess = false
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 5)
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                store.bgColor.ignoresSafeArea()
+
+                VStack(spacing: 24) {
+                    Picker("Ajuste", selection: $selectedTab) {
+                        Text("Color Acento").tag(0)
+                        Text("Color Fondo").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 24)
+
+                    // Preview card
+                    previewCard
+
+                    // Color grid
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            let items = selectedTab == 0 ? CobaltColorPreset.presets : CobaltColorPreset.bgPresets
+                            ForEach(items) { preset in
+                                colorCircle(preset, isBg: selectedTab == 1)
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                        
+                        Divider()
+                            .background(Color.white.opacity(0.1))
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 16)
+                        
+                        emergencyRestoreButton
+                    }
+                }
+                .padding(.top, 20)
+            }
+            .navigationTitle("Apariencia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(Color(hex: "#111318"), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Listo") { dismiss() }
+                        .foregroundStyle(store.accentColor)
+                        .fontWeight(.semibold)
+                }
+            }
+            .alert("Modo de Emergencia", isPresented: $showRestoreConfirmation) {
+                Button("Cancelar", role: .cancel) { }
+                Button("Restaurar Todo", role: .destructive) {
+                    performEmergencyRestore()
+                }
+            } message: {
+                Text("¿Estás seguro de que deseas forzar la restauración? Esto desactivará todas las opciones actuales y devolverá los archivos del juego a su estado original.\n\nÚsalo solo si los parches se han quedado atascados.")
+            }
+            .alert("Restauración Completada", isPresented: $showRestoreSuccess) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("Todos los archivos han sido restaurados a su estado original.")
+            }
+        }
+    }
+    
+    private var emergencyRestoreButton: some View {
+        Button {
+            showRestoreConfirmation = true
+        } label: {
+            HStack(spacing: 12) {
+                if isRestoringAll {
+                    ProgressView()
+                        .tint(.red)
+                } else {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Limpiar Parches Activos")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.red)
+                    
+                    Text("Restaura los archivos originales si algo falla.")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color(hex: "#9299A6"))
+                }
+                Spacer()
+                
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(hex: "#9299A6"))
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.red.opacity(0.08))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.red.opacity(0.2), lineWidth: 1)
+                    )
+            )
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        .buttonStyle(.plain)
+        .disabled(isRestoringAll)
+    }
+    
+    private func performEmergencyRestore() {
+        isRestoringAll = true
+        Task.detached(priority: .userInitiated) {
+            try? DevicePatchService.restoreAllActive()
+            await MainActor.run {
+                isRestoringAll = false
+                showRestoreSuccess = true
+                PatchProjectStore().reload()
+            }
+        }
+    }
+
+    private var previewCard: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                // Simulated button
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("COBALT V5.1")
+                        .font(.system(size: 14, weight: .bold))
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(store.accentColor)
+                )
+
+                // Simulated toggle
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(store.accentColor)
+                        .frame(width: 8, height: 8)
+                    Text("Online")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(store.accentColor)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(store.accentColor.opacity(0.12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(store.accentColor.opacity(0.3), lineWidth: 1)
+                        )
+                )
+
+                Spacer()
+            }
+
+            HStack(spacing: 0) {
+                Text(selectedTab == 0 ? "Acento: " : "Fondo: ")
+                    .font(.caption)
+                    .foregroundStyle(Color(hex: "#9299A6"))
+                Text(selectedTab == 0 ? store.current.name : store.currentBg.name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(store.accentColor)
+                Spacer()
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(store.bgColor)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(store.accentColor.opacity(0.25), lineWidth: 1)
+                )
+        )
+        .padding(.horizontal, 20)
+        .animation(.easeInOut(duration: 0.2), value: store.current.id)
+        .animation(.easeInOut(duration: 0.2), value: store.currentBg.id)
+    }
+
+    private func colorCircle(_ preset: CobaltColorPreset, isBg: Bool) -> some View {
+        let isSelected = isBg ? (store.currentBg.id == preset.id) : (store.current.id == preset.id)
+
+        return Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                if isBg {
+                    store.selectBg(preset)
+                } else {
+                    store.select(preset)
+                }
+            }
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    if isSelected {
+                        Circle()
+                            .fill(preset.color.opacity(0.25))
+                            .frame(width: 56, height: 56)
+                    }
+
+                    Circle()
+                        .fill(preset.color)
+                        .frame(width: 44, height: 44)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    isSelected ? Color.white.opacity(0.9) : Color.white.opacity(isBg ? 0.2 : 0.08),
+                                    lineWidth: isSelected ? 2.5 : 1
+                                )
+                        )
+                        .shadow(color: preset.color.opacity(isSelected ? 0.6 : 0.15), radius: isSelected ? 10 : 4)
+                        .scaleEffect(isSelected ? 1.1 : 1.0)
+
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(isBg ? store.accentColor : .white)
+                    }
+                }
+                .frame(width: 56, height: 56)
+
+                Text(preset.name)
+                    .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? (isBg ? .white : preset.color) : Color(hex: "#9299A6"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .buttonStyle(.plain)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
+    }
+}
+
