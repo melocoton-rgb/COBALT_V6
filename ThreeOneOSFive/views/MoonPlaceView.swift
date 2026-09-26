@@ -285,10 +285,22 @@ private final class MoonPlaceAuthStore: ObservableObject {
         // Verificar expiración en tiempo real
         if let expField = fields["expires_at"] as? [String: Any],
            let expStr = expField["timestampValue"] as? String {
+            var cleanedStr = expStr
+            if let dotIndex = cleanedStr.lastIndex(of: "."), let zIndex = cleanedStr.lastIndex(of: "Z") {
+                cleanedStr = String(cleanedStr[..<dotIndex]) + "Z"
+            }
             let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let expDate = formatter.date(from: expStr) ?? ISO8601DateFormatter().date(from: expStr),
-               expDate < Date() {
+            formatter.formatOptions = [.withInternetDateTime]
+            let expDate = formatter.date(from: cleanedStr) ?? ISO8601DateFormatter().date(from: expStr)
+            
+            if let date = expDate {
+                Task { @MainActor in
+                    self.expiresAt = date
+                }
+                if date < Date() {
+                    throw MoonKeyValidator.KeyError.expired
+                }
+            } else {
                 throw MoonKeyValidator.KeyError.expired
             }
         }

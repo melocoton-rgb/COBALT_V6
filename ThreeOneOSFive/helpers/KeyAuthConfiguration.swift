@@ -316,12 +316,17 @@ final class SupabaseAuthenticationClient: MoonPlaceAuthenticationClient, MoonPla
     }
 
     private static func parseISODate(_ text: String) -> Date? {
+        var cleanedStr = text
+        if let dotIndex = cleanedStr.lastIndex(of: "."), let zIndex = cleanedStr.lastIndex(of: "Z") {
+            cleanedStr = String(cleanedStr[..<dotIndex]) + "Z"
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        if let date = formatter.date(from: cleanedStr) { return date }
+        
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: text) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: text)
+        return fractional.date(from: text)
     }
 }
 
