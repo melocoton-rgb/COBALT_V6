@@ -75,6 +75,13 @@ struct CobaltSplashView: View {
     @State private var particles: [SplashParticle] = []
     @State private var particleTimer: Timer?
     @State private var dotPhase: CGFloat = 0
+    
+    // NEW WOW EFFECTS
+    @State private var shockwaveScale: CGFloat = 0.2
+    @State private var shockwaveOpacity: Double = 0
+    @State private var raysRotation: Double = 0
+    @State private var showRays: Bool = false
+    @State private var flashOpacity: Double = 0
 
     // Sound
     private let sound = CobaltSoundEngine.shared
@@ -138,6 +145,34 @@ struct CobaltSplashView: View {
                         .ignoresSafeArea()
                         .blur(radius: 1)
                 }
+
+                // ── Rays ────────────────────────────────────────────────────
+                if showRays {
+                    ZStack {
+                        ForEach(0..<14) { i in
+                            Rectangle()
+                                .fill(
+                                    LinearGradient(colors: [accent.opacity(0.5), Color.clear], startPoint: .top, endPoint: .bottom)
+                                )
+                                .frame(width: 8, height: geo.size.height * 0.7)
+                                .offset(y: -geo.size.height * 0.35)
+                                .rotationEffect(.degrees(Double(i) * (360 / 14)))
+                        }
+                    }
+                    .rotationEffect(.degrees(raysRotation))
+                    .onAppear {
+                        withAnimation(.linear(duration: 15).repeatForever(autoreverses: false)) {
+                            raysRotation = 360
+                        }
+                    }
+                }
+
+                // ── Shockwave ───────────────────────────────────────────────
+                Circle()
+                    .strokeBorder(accent, lineWidth: 4)
+                    .frame(width: 140, height: 140)
+                    .scaleEffect(shockwaveScale)
+                    .opacity(shockwaveOpacity)
 
                 // ── Energy Rings ────────────────────────────────────────────
                 ZStack {
@@ -298,6 +333,11 @@ struct CobaltSplashView: View {
                             .padding(16)
                     }
                 }
+                
+                // ── Flash Impact ────────────────────────────────────────────
+                Color.white
+                    .ignoresSafeArea()
+                    .opacity(flashOpacity)
             }
         }
         .onAppear {
@@ -313,22 +353,42 @@ struct CobaltSplashView: View {
     // MARK: - Sequence
 
     private func runSequence() {
-        // 0.0s — Boot sound
+        // 0.0s — Boot sound & Flash
         sound.playBoot()
+        logoScale = 0.01 // Start tiny
 
-        // 0.0s — Scan line sweep
         withAnimation(.linear(duration: 0.0)) { phase = 1 }
         withAnimation(.easeInOut(duration: 1.0)) { scanY = 1.1 }
 
-        // 0.8s — Logo + rings appear
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            withAnimation(.spring(response: 0.7, dampingFraction: 0.65)) {
+        // Flash Impact
+        flashOpacity = 1.0
+        withAnimation(.easeOut(duration: 0.8)) {
+            flashOpacity = 0.0
+        }
+
+        // 0.2s — Logo Zoom & Shockwave
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            // WOW Zoom
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.45, blendDuration: 0)) {
                 logoScale = 1.0
                 logoOpacity = 1.0
                 ring1Scale = 1.0
                 ring2Scale = 1.0
                 ring1Opacity = 1.0
                 ring2Opacity = 1.0
+            }
+            
+            // Shockwave explosion
+            shockwaveScale = 0.8
+            shockwaveOpacity = 0.8
+            withAnimation(.easeOut(duration: 0.9)) {
+                shockwaveScale = 4.0
+                shockwaveOpacity = 0.0
+            }
+            
+            // Rays appear
+            withAnimation(.easeIn(duration: 1.0)) {
+                showRays = true
             }
         }
 
