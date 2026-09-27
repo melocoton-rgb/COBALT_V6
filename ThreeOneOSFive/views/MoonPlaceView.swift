@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum MoonPlaceMode: String, CaseIterable, Identifiable {
+enum MoonPlaceMode: String, CaseIterable, Identifiable {
     case v1f = "FREE FIRE TH"
     case v2fx = "FREE FIRE MAX"
 
@@ -11,7 +11,7 @@ private enum MoonPlaceMode: String, CaseIterable, Identifiable {
     }
 }
 
-private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
+enum MoonPlaceCategory: String, CaseIterable, Identifiable {
     case aimbot = "AIMBOT"
     case hologramas = "HOLO ARMAS"
     case esp = "ESP"
@@ -19,7 +19,7 @@ private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-private struct MoonPlacePatchConfig: Identifiable {
+struct MoonPlacePatchConfig: Identifiable {
     let id: String
     let nombre: String
     let categoria: MoonPlaceCategory
@@ -32,7 +32,7 @@ private struct MoonPlacePatchConfig: Identifiable {
     }
 }
 
-private enum MoonPlaceCatalog {
+enum MoonPlaceCatalog {
     static let patches: [MoonPlacePatchConfig] = [
         // FREE FIRE TH
         .init(id: "v1f-aimbot-cabeza", nombre: "AIMBOT CABEZA (ANTENA)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
@@ -92,6 +92,8 @@ private final class MoonPlaceAuthStore: ObservableObject {
     @Published var announcementEnabled: Bool = false
     @Published var supportUrl: String?
     /// URL de descarga cuando la clave requiere actualizar la app.
+    @Published var patchKey: String?
+    @Published var catalogUrl: String?
     @Published var loginUpdateUrl: String?
     /// UID del documento en Firestore (= el ID real del doc de licencia).
     /// Se obtiene del JWT del custom token y se usa en checkAccess() para
@@ -379,6 +381,30 @@ private final class MoonPlaceAuthStore: ObservableObject {
         } catch {
             print("Failed to fetch global settings:", error)
         }
+        
+        // Fetch appConfig for Cloud Patches
+        guard let configURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/settings/appConfig") else { return }
+        var reqConfig = URLRequest(url: configURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        reqConfig.httpMethod = "GET"
+        guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else { return }
+        reqConfig.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, res) = try await URLSession.shared.data(for: reqConfig)
+            if let httpRes = res as? HTTPURLResponse, httpRes.statusCode == 200,
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let fields = json["fields"] as? [String: Any] {
+                await MainActor.run {
+                    if let pKey = fields["patchKey"] as? [String: Any], let str = pKey["stringValue"] as? String {
+                        self.patchKey = str
+                    }
+                    if let cUrl = fields["catalogUrl"] as? [String: Any], let str = cUrl["stringValue"] as? String {
+                        self.catalogUrl = str
+                    }
+                }
+            }
+        } catch {
+            print("Failed to fetch appConfig:", error)
+        }
     }
 }
 
@@ -396,6 +422,7 @@ public struct MoonPlaceView: View {
     @State private var showAnnouncement = false
     @AppStorage("lastSeenAnnouncement") private var lastSeenAnnouncement = ""
     @ObservedObject private var accentStore = AccentColorStore.shared
+    @StateObject private var cloudPatchManager = CloudPatchManager.shared
 
     // Heartbeat timer (5 minutos = 300 segundos)
     let heartbeatTimer = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
@@ -426,6 +453,27 @@ public struct MoonPlaceView: View {
                     onColorPicker: { showColorPicker = true }
                 )
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
+            
+            if cloudPatchManager.isDownloading {
+                ZStack {
+                    Color.black.opacity(0.8).ignoresSafeArea()
+                    VStack(spacing: 20) {
+                        ProgressView(value: cloudPatchManager.downloadProgress, total: 1.0)
+                            .progressViewStyle(.linear)
+                            .tint(MoonPlaceTheme.accentBlue)
+                            .frame(width: 200)
+                        
+                        Text("Sincronizando parches desde la nube...")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .padding(30)
+                    .background(Color(hex: "#1A1D24"), in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                }
+                .transition(.opacity)
+                .zIndex(100)
             }
         }
         .overlay {
@@ -473,6 +521,13 @@ public struct MoonPlaceView: View {
                     message = msg
                 }
                 auth.errorMessage = nil
+            }
+        }
+        .onChange(of: auth.isAuthenticated) { authenticated in
+            if authenticated, let cUrl = auth.catalogUrl, let pKey = auth.patchKey {
+                Task {
+                    try? await CloudPatchManager.shared.syncCloudPatches(catalogUrl: cUrl, patchKey: pKey, store: patchStore)
+                }
             }
         }
         .onChange(of: scenePhase) { newPhase in
@@ -903,7 +958,7 @@ private struct MoonPlaceSelectorView: View {
 
                 // List of options for the active tab
                 VStack(spacing: 12) {
-                    let visibleOptions = MoonPlaceCatalog.patches.filter { $0.mode == mode && $0.categoria == activeTab }
+                    let visibleOptions = CloudPatchManager.shared.dynamicPatches.filter { $0.mode == mode && $0.categoria == activeTab }
                     if visibleOptions.isEmpty {
                         Text("No hay opciones disponibles")
                             .font(.subheadline)
