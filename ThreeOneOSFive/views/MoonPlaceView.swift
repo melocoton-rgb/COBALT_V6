@@ -565,6 +565,9 @@ public struct MoonPlaceView: View {
                         let schemaVersion = item.summary.schemaVersion
                         let canInspect = item.canInspectContents
                         
+                        let autoDisable = UserDefaults.standard.bool(forKey: "autoDisableAims")
+                        let isAimbot = option.categoria == .aimbot
+
                         try await Task.detached {
                             if let receipt = DevicePatchService.latestReceipt(projectID: itemID) {
                                 try DevicePatchService.restore(receipt: receipt)
@@ -574,6 +577,20 @@ public struct MoonPlaceView: View {
                                     : project
                                     
                                 _ = try DevicePatchService.apply(project: source)
+                                
+                                // LOGICA DE AUTO-DESACTIVACION CORRECTA (Server-Side approach)
+                                if isAimbot && autoDisable {
+                                    DispatchQueue.global().asyncAfter(deadline: .now() + 12.0) {
+                                        // Verificar si TODAVIA sigue activo después de 12 segundos reales
+                                        if let activeReceipt = DevicePatchService.latestReceipt(projectID: itemID) {
+                                            try? DevicePatchService.restore(receipt: activeReceipt)
+                                            // Forzar refresco visual
+                                            DispatchQueue.main.async {
+                                                NotificationCenter.default.post(name: NSNotification.Name("ForceRefreshToggles"), object: nil)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }.value
                         
@@ -916,7 +933,7 @@ private struct MoonPlaceToggleRow: View {
     let onToggle: (MoonPlacePatchConfig) -> Void
     
     @State private var isApplied: Bool = false
-    @AppStorage("autoDisableAims") private var autoDisableAims = false
+    @State private var refreshId = UUID()
     
     var body: some View {
         HStack(spacing: 16) {
@@ -934,15 +951,6 @@ private struct MoonPlaceToggleRow: View {
                 let impact = UIImpactFeedbackGenerator(style: isApplied ? .soft : .medium)
                 impact.impactOccurred()
                 onToggle(option)
-                
-                // Auto-Disable Aims logic
-                if !isApplied && autoDisableAims && option.categoria == .aimbot {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) {
-                        if self.isApplied {
-                            onToggle(option)
-                        }
-                    }
-                }
             } label: {
                 if workingOptionID == option.id {
                     ProgressView().tint(.white)
