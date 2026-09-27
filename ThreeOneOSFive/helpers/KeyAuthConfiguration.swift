@@ -317,7 +317,7 @@ final class SupabaseAuthenticationClient: MoonPlaceAuthenticationClient, MoonPla
 
     private static func parseISODate(_ text: String) -> Date? {
         var cleanedStr = text
-        if let dotIndex = cleanedStr.lastIndex(of: "."), let zIndex = cleanedStr.lastIndex(of: "Z") {
+        if let dotIndex = cleanedStr.lastIndex(of: "."), let _ = cleanedStr.lastIndex(of: "Z") {
             cleanedStr = String(cleanedStr[..<dotIndex]) + "Z"
         }
         let formatter = ISO8601DateFormatter()

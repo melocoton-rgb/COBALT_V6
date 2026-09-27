@@ -288,7 +288,7 @@ private final class MoonPlaceAuthStore: ObservableObject {
         if let expField = fields["expires_at"] as? [String: Any],
            let expStr = expField["timestampValue"] as? String {
             var cleanedStr = expStr
-            if let dotIndex = cleanedStr.lastIndex(of: "."), let zIndex = cleanedStr.lastIndex(of: "Z") {
+            if let dotIndex = cleanedStr.lastIndex(of: "."), let _ = cleanedStr.lastIndex(of: "Z") {
                 cleanedStr = String(cleanedStr[..<dotIndex]) + "Z"
             }
             let formatter = ISO8601DateFormatter()
@@ -1916,6 +1916,7 @@ struct CobaltColorPickerView: View {
 
 import Foundation
 
+@MainActor
 class CloudPatchManager: ObservableObject {
     static let shared = CloudPatchManager()
     
@@ -1926,8 +1927,9 @@ class CloudPatchManager: ObservableObject {
     @Published var dynamicPatches: [MoonPlacePatchConfig] = MoonPlaceCatalog.patches
     
     func syncCloudPatches(catalogUrl: String, patchKey: String, store: PatchProjectStore) async throws {
-        DispatchQueue.main.async { self.isDownloading = true; self.downloadProgress = 0.1 }
-        defer { DispatchQueue.main.async { self.isDownloading = false } }
+        self.isDownloading = true
+        self.downloadProgress = 0.1
+        defer { self.isDownloading = false }
         
         guard let url = URL(string: catalogUrl) else { throw URLError(.badURL) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
@@ -1993,14 +1995,10 @@ class CloudPatchManager: ObservableObject {
             }
             
             downloadedCount += 1
-            DispatchQueue.main.async {
-                self.downloadProgress = Double(downloadedCount) / Double(totalCount)
-            }
+            self.downloadProgress = Double(downloadedCount) / Double(totalCount)
         }
         
-        DispatchQueue.main.async {
-            self.dynamicPatches = parsedConfigs.isEmpty ? MoonPlaceCatalog.patches : parsedConfigs
-        }
+        self.dynamicPatches = parsedConfigs.isEmpty ? MoonPlaceCatalog.patches : parsedConfigs
         
         // Refrescar el PatchProjectStore para que detecte los nuevos archivos
         let loadedItems = PatchProjectLibrary.load()

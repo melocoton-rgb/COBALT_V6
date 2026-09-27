@@ -49,7 +49,7 @@ final class PatchProjectStore: ObservableObject {
         items = PatchProjectLibrary.load()
     }
 
-    private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
+    func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false
     }
