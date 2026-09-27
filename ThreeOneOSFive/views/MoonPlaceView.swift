@@ -13,9 +13,9 @@ private enum MoonPlaceMode: String, CaseIterable, Identifiable {
 
 private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
     case aimbot = "AIMBOT"
-    case hologramas = "HOLOGRAMAS ESP"
+    case hologramas = "HOLO ARMAS"
     case esp = "ESP"
-    case hologramaPersonaje = "HOLOGRAMA PJ"
+    case hologramaPersonaje = "HOLO PJ"
     var id: String { rawValue }
 }
 
@@ -793,7 +793,6 @@ private struct MoonPlaceSelectorView: View {
     let onColorPicker: () -> Void
 
     @State private var activeTab: MoonPlaceCategory = .aimbot
-    @AppStorage("autoDisableAims") private var autoDisableAims = false
 
     var body: some View {
         ScrollView {
@@ -819,26 +818,7 @@ private struct MoonPlaceSelectorView: View {
                     }
                     Spacer()
                     
-                    // WhatsApp Button
-                    Button {
-                        let impact = UIImpactFeedbackGenerator(style: .light)
-                        impact.impactOccurred()
-                        if let url = URL(string: "https://chat.whatsapp.com/LVO5WgrrGqM9KrFy3rH0BS") {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        ZStack {
-                            Circle()
-                                .fill(Color.green.opacity(0.15))
-                                .frame(width: 44, height: 44)
-                            Image(systemName: "message.fill")
-                                .font(.system(size: 18, weight: .medium))
-                                .foregroundStyle(Color.green)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    
-                    // Color picker button
+                    // Settings button
                     Button {
                         onColorPicker()
                     } label: {
@@ -846,7 +826,7 @@ private struct MoonPlaceSelectorView: View {
                             Circle()
                                 .fill(AccentColorStore.shared.accentColor.opacity(0.15))
                                 .frame(width: 44, height: 44)
-                            Image(systemName: "paintpalette.fill")
+                            Image(systemName: "gearshape.fill")
                                 .font(.system(size: 18, weight: .medium))
                                 .foregroundStyle(AccentColorStore.shared.accentColor)
                         }
@@ -867,15 +847,6 @@ private struct MoonPlaceSelectorView: View {
                             .foregroundStyle(MoonPlaceTheme.accentBlue)
                     }
                 }
-                
-                // Toggle Modo Seguro
-                Toggle("Auto-Desactivar Aims (12s)", isOn: $autoDisableAims)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .toggleStyle(SwitchToggleStyle(tint: MoonPlaceTheme.accentBlue))
-                    .padding(16)
-                    .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
                 
                 // Status Section
                 HStack {
@@ -1596,6 +1567,7 @@ struct CobaltColorPickerView: View {
     @State private var isRestoringAll = false
     @State private var showRestoreConfirmation = false
     @State private var showRestoreSuccess = false
+    @AppStorage("autoDisableAims") private var autoDisableAims = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: 5)
 
@@ -1632,6 +1604,44 @@ struct CobaltColorPickerView: View {
                             .padding(.vertical, 16)
                         
                         emergencyRestoreButton
+                        
+                        // Toggle Modo Seguro
+                        Toggle("Auto-Desactivar Aims (12s)", isOn: $autoDisableAims)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .toggleStyle(SwitchToggleStyle(tint: store.accentColor))
+                            .padding(16)
+                            .background(Color(hex: "#1A1D24"), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 16)
+                            
+                        // WhatsApp Support Button
+                        Button {
+                            let impact = UIImpactFeedbackGenerator(style: .light)
+                            impact.impactOccurred()
+                            if let url = URL(string: "https://chat.whatsapp.com/LVO5WgrrGqM9KrFy3rH0BS") {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "message.fill")
+                                    .foregroundStyle(Color.green)
+                                Text("Comunidad de Soporte (WhatsApp)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(Color(hex: "#9299A6"))
+                            }
+                            .padding(16)
+                            .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.green.opacity(0.2), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 30)
                     }
                 }
                 .padding(.top, 20)
