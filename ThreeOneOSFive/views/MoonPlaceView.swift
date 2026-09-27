@@ -12,10 +12,10 @@ private enum MoonPlaceMode: String, CaseIterable, Identifiable {
 }
 
 private enum MoonPlaceCategory: String, CaseIterable, Identifiable {
-    case aimbot = "Aimbot"
-    case hologramas = "Hologramas"
+    case aimbot = "AIMBOT"
+    case hologramas = "HOLOGRAMAS ESP"
     case esp = "ESP"
-    case hologramaPersonaje = "Holograma PJ"
+    case hologramaPersonaje = "HOLOGRAMA PJ"
     var id: String { rawValue }
 }
 
@@ -35,46 +35,46 @@ private struct MoonPlacePatchConfig: Identifiable {
 private enum MoonPlaceCatalog {
     static let patches: [MoonPlacePatchConfig] = [
         // FREE FIRE TH
-        .init(id: "v1f-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
-        .init(id: "v1f-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cabeza", nombre: "AIMBOT CABEZA (ANTENA)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cabeza-sa", nombre: "AIMBOT CABEZA (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
-        .init(id: "v1f-aimbot-cuello-sa", nombre: "Aimbot cuello (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cuello", nombre: "AIMBOT CUELLO (ANTENA)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-cuello-sa", nombre: "AIMBOT CUELLO (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
-        .init(id: "v1f-aimbot-drag-sa", nombre: "Aimbot drag (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-drag", nombre: "AIMBOT DRAG (ANTENA)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-drag-sa", nombre: "AIMBOT DRAG (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
-        .init(id: "v1f-aimbot-pecho-sa", nombre: "Aimbot pecho (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-pecho", nombre: "AIMBOT PECHO (ANTENA)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFTH.3105", icon: "scope", mode: .v1f),
+        .init(id: "v1f-aimbot-pecho-sa", nombre: "AIMBOT PECHO (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT PECHO SN ANTENA  FFTH.3105", icon: "scope", mode: .v1f),
         
-        .init(id: "v1f-holo-rgb-1", nombre: "Holograma (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-rgb-2", nombre: "Holograma (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-rgb-3", nombre: "Holograma (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-1", nombre: "HOLOGRAMA (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-2", nombre: "HOLOGRAMA (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-rgb-3", nombre: "HOLOGRAMA (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFTH.3105", icon: "eye.circle.fill", mode: .v1f),
         
-        .init(id: "v1f-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
-        .init(id: "v1f-holo-pj2", nombre: "Holograma PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-pj", nombre: "HOLOGRAMA PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
+        .init(id: "v1f-holo-pj2", nombre: "HOLOGRAMA PJ 2", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA PERSONAJE2 FFTH.3105", icon: "person.crop.circle.fill", mode: .v1f),
         
 
           // FREE FIRE MAX
-        .init(id: "v2fx-aimbot-cabeza", nombre: "Aimbot cabeza (Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
-        .init(id: "v2fx-aimbot-cabeza-sa", nombre: "Aimbot cabeza (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cabeza", nombre: "AIMBOT CABEZA (ANTENA)", categoria: .aimbot, archivo: "AIMBOT CABEZA - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cabeza-sa", nombre: "AIMBOT CABEZA (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT CABEZA SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
-        .init(id: "v2fx-aimbot-cuello", nombre: "Aimbot cuello (Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
-        .init(id: "v2fx-aimbot-cuello-sa", nombre: "Aimbot cuello (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cuello", nombre: "AIMBOT CUELLO (ANTENA)", categoria: .aimbot, archivo: "AIMBOT CUELLO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-cuello-sa", nombre: "AIMBOT CUELLO (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT CUELLO SN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
-        .init(id: "v2fx-aimbot-drag", nombre: "Aimbot drag (Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
-        .init(id: "v2fx-aimbot-drag-sa", nombre: "Aimbot drag (Sin Antena)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-drag", nombre: "AIMBOT DRAG (ANTENA)", categoria: .aimbot, archivo: "AIMBOT DRAG - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-drag-sa", nombre: "AIMBOT DRAG (SIN ANTENA)", categoria: .aimbot, archivo: "AIMBOT DRAG SIN ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
-        .init(id: "v2fx-aimbot-pecho", nombre: "Aimbot pecho (Antena)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
+        .init(id: "v2fx-aimbot-pecho", nombre: "AIMBOT PECHO (ANTENA)", categoria: .aimbot, archivo: "AIMBOT PECHO - ANTENA FFMAX.3105", icon: "scope", mode: .v2fx),
         
-        .init(id: "v2fx-holo-armas-bordes", nombre: "Holo armas (Bordes)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
-        .init(id: "v2fx-holo-armas-bordes-nuevo", nombre: "Holo armas (Bordes Nuevo)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-armas-bordes", nombre: "HOLO ARMAS (BORDES)", categoria: .hologramas, archivo: "HOLO ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-armas-bordes-nuevo", nombre: "HOLO ARMAS (BORDES NUEVO)", categoria: .hologramas, archivo: "HOLOGRAMA ARMAS BORDES FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
         
-        .init(id: "v2fx-holo-rgb-1", nombre: "Holograma (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
-        .init(id: "v2fx-holo-rgb-2", nombre: "Holograma (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
-        .init(id: "v2fx-holo-rgb-3", nombre: "Holograma (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-rgb-1", nombre: "HOLOGRAMA (RGB 1)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 1 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-rgb-2", nombre: "HOLOGRAMA (RGB 2)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 2 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
+        .init(id: "v2fx-holo-rgb-3", nombre: "HOLOGRAMA (RGB 3)", categoria: .hologramas, archivo: "HOLOGRAMA RGB 3 FFMAX.3105", icon: "eye.circle.fill", mode: .v2fx),
         
-        .init(id: "v2fx-holo-pj", nombre: "Holograma PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA  PERSONAJES FFMAX.3105", icon: "person.crop.circle.fill", mode: .v2fx)
+        .init(id: "v2fx-holo-pj", nombre: "HOLOGRAMA PJ", categoria: .hologramaPersonaje, archivo: "HOLOGRAMA  PERSONAJES FFMAX.3105", icon: "person.crop.circle.fill", mode: .v2fx)
     ]
 }
 
@@ -793,6 +793,7 @@ private struct MoonPlaceSelectorView: View {
     let onColorPicker: () -> Void
 
     @State private var activeTab: MoonPlaceCategory = .aimbot
+    @AppStorage("autoDisableAims") private var autoDisableAims = false
 
     var body: some View {
         ScrollView {
@@ -817,6 +818,26 @@ private struct MoonPlaceSelectorView: View {
                             .tracking(2)
                     }
                     Spacer()
+                    
+                    // WhatsApp Button
+                    Button {
+                        let impact = UIImpactFeedbackGenerator(style: .light)
+                        impact.impactOccurred()
+                        if let url = URL(string: "https://chat.whatsapp.com/LVO5WgrrGqM9KrFy3rH0BS") {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(Color.green.opacity(0.15))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: "message.fill")
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(Color.green)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    
                     // Color picker button
                     Button {
                         onColorPicker()
@@ -846,6 +867,15 @@ private struct MoonPlaceSelectorView: View {
                             .foregroundStyle(MoonPlaceTheme.accentBlue)
                     }
                 }
+                
+                // Toggle Modo Seguro
+                Toggle("Auto-Desactivar Aims (12s)", isOn: $autoDisableAims)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .toggleStyle(SwitchToggleStyle(tint: MoonPlaceTheme.accentBlue))
+                    .padding(16)
+                    .background(MoonPlaceTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.border, lineWidth: 1))
                 
                 // Status Section
                 HStack {
@@ -915,6 +945,7 @@ private struct MoonPlaceToggleRow: View {
     let onToggle: (MoonPlacePatchConfig) -> Void
     
     @State private var isApplied: Bool = false
+    @AppStorage("autoDisableAims") private var autoDisableAims = false
     
     var body: some View {
         HStack(spacing: 16) {
@@ -932,6 +963,15 @@ private struct MoonPlaceToggleRow: View {
                 let impact = UIImpactFeedbackGenerator(style: isApplied ? .soft : .medium)
                 impact.impactOccurred()
                 onToggle(option)
+                
+                // Auto-Disable Aims logic
+                if !isApplied && autoDisableAims && option.categoria == .aimbot {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) {
+                        if self.isApplied {
+                            onToggle(option)
+                        }
+                    }
+                }
             } label: {
                 if workingOptionID == option.id {
                     ProgressView().tint(.white)
