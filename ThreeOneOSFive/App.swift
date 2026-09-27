@@ -45,25 +45,34 @@ struct ThreeOneOSFiveApp: App {
         
         let key = "COBALT_V5_1_SECURE_PATCH_XOR_KEY".data(using: .utf8)!
         
-        for case let url as URL in enumerator where url.pathExtension.lowercased() == "bin" {
-            let originalName = url.deletingPathExtension().lastPathComponent
-            let destURL = destRoot.appendingPathComponent(originalName + ".3105")
-            
-            if !fileManager.fileExists(atPath: destURL.path) {
-                if let encryptedData = try? Data(contentsOf: url) {
-                    var decryptedData = encryptedData
-                    decryptedData.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
-                        guard let ptr = bytes.bindMemory(to: UInt8.self).baseAddress else { return }
-                        key.withUnsafeBytes { keyBytes in
-                            guard let keyPtr = keyBytes.bindMemory(to: UInt8.self).baseAddress else { return }
-                            let keyLen = key.count
-                            for i in 0..<encryptedData.count {
-                                ptr[i] ^= keyPtr[i % keyLen]
+        for case let url as URL in enumerator {
+            let ext = url.pathExtension.lowercased()
+            if ext == "bin" {
+                let originalName = url.deletingPathExtension().lastPathComponent
+                let destURL = destRoot.appendingPathComponent(originalName + ".3105")
+                
+                if !fileManager.fileExists(atPath: destURL.path) {
+                    if let encryptedData = try? Data(contentsOf: url) {
+                        var decryptedData = encryptedData
+                        decryptedData.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) in
+                            guard let ptr = bytes.bindMemory(to: UInt8.self).baseAddress else { return }
+                            key.withUnsafeBytes { keyBytes in
+                                guard let keyPtr = keyBytes.bindMemory(to: UInt8.self).baseAddress else { return }
+                                let keyLen = key.count
+                                for i in 0..<encryptedData.count {
+                                    ptr[i] ^= keyPtr[i % keyLen]
+                                }
                             }
                         }
+                        try? decryptedData.write(to: destURL)
+                        log("app: securely decrypted and copied patch \(destURL.lastPathComponent)")
                     }
-                    try? decryptedData.write(to: destURL)
-                    log("app: securely decrypted and copied patch \(destURL.lastPathComponent)")
+                }
+            } else if ext == "3105" {
+                let destURL = destRoot.appendingPathComponent(url.lastPathComponent)
+                if !fileManager.fileExists(atPath: destURL.path) {
+                    try? fileManager.copyItem(at: url, to: destURL)
+                    log("app: copied raw patch \(destURL.lastPathComponent)")
                 }
             }
         }
