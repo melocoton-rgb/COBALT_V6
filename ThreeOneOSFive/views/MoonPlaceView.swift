@@ -540,7 +540,7 @@ public struct MoonPlaceView: View {
         
         // TRAMPA 2: Nombre de la app original
         let displayName = (Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String) ?? (Bundle.main.infoDictionary?["CFBundleName"] as? String) ?? ""
-        let validNames = ["COBALT", "COBALT V5.1", "COBALT V5.1", "COBALT V5.1"]
+        let validNames = ["COBALT", "COBALT V5.2", "COBALT V5.2", "COBALT V5.2"]
         guard validNames.contains(displayName) else {
             Task { @MainActor in
                 self.message = "Error: App has been modified"
@@ -770,7 +770,7 @@ private struct MoonPlaceModeView: View {
                     .font(.caption2.weight(.medium))
                 Text("Systems Developer & Designer")
                     .font(.caption2.weight(.medium))
-                Text("COBALT V5.1 · Versión 5.1")
+                Text("COBALT V5.2 · Versión 5.2")
                     .font(.system(size: 10, weight: .medium))
                     .padding(.top, 4)
             }
@@ -1325,7 +1325,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V5.1 · Versión 5.1")
+                        Text("COBALT V5.2 · Versión 5.2")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)
@@ -1688,7 +1688,7 @@ struct CobaltColorPickerView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.system(size: 15, weight: .semibold))
-                    Text("COBALT V5.1")
+                    Text("COBALT V5.2")
                         .font(.system(size: 14, weight: .bold))
                 }
                 .foregroundStyle(.black)

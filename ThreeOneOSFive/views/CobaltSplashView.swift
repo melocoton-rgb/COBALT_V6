@@ -291,7 +291,7 @@ struct CobaltSplashView: View {
                     Spacer()
                     HStack {
                         Spacer()
-                        Text("SYS::COBALT_V5.1 // BUILD_OK")
+                        Text("SYS::COBALT_V5.2 // BUILD_OK")
                             .font(.system(size: 9, weight: .regular, design: .monospaced))
                             .foregroundStyle(accent.opacity(0.2))
                             .opacity(hexOpacity)

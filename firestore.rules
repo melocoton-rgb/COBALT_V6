@@ -10,7 +10,7 @@ service cloud.firestore {
 
     // Verifica si el token del usuario tiene la versión correcta (cambia "V4" por "V5" cuando actualices)
     function isAppVersionValid() {
-      return request.auth.token.get("version", "V3") == "V5.1";
+      return request.auth.token.get("version", "V3") == "V5.2";
     }
 
     // Admin = usuario autenticado SIN el custom claim 'client'.
