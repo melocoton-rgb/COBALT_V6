@@ -12,26 +12,30 @@ enum MoonKeyValidator {
 
     // MARK: - Error
 
-    enum KeyError: LocalizedError {
+    enum KeyError: LocalizedError, Equatable {
         case notFound
         case banned
         case maintenance
         case expired
         case wrongDevice
+        case deviceLimitReached(String)
         case networkError
         case invalidResponse
         case outdated
+        case custom(String)
 
         var errorDescription: String? {
             switch self {
-            case .notFound:        return "Llave incorrecta o no encontrada."
-            case .banned:          return "Tu licencia ha sido suspendida."
-            case .maintenance:     return "MANTENIMIENTO, POR FAVOR ESPERE."
-            case .expired:         return "Tu licencia ha vencido. Por favor, renuévala."
-            case .wrongDevice:     return "Esta licencia pertenece a otro dispositivo."
-            case .networkError:    return "Error de red al verificar la licencia."
-            case .invalidResponse: return "Error del servidor de licencias."
-            case .outdated:        return "Versión desactualizada. Por favor, actualiza la aplicación a la nueva versión requerida."
+            case .notFound:                  return "Llave incorrecta o no encontrada."
+            case .banned:                    return "Tu licencia ha sido suspendida."
+            case .maintenance:               return "MANTENIMIENTO, POR FAVOR ESPERE."
+            case .expired:                   return "Tu licencia ha vencido. Por favor, renuévala."
+            case .wrongDevice:               return "Esta licencia pertenece a otro dispositivo."
+            case .deviceLimitReached(let m): return m
+            case .networkError:              return "Error de red al verificar la licencia."
+            case .invalidResponse:           return "Error del servidor de licencias."
+            case .outdated:                  return "Versión desactualizada. Por favor, actualiza la aplicación a la nueva versión requerida."
+            case .custom(let m):             return m
             }
         }
     }
@@ -92,11 +96,15 @@ enum MoonKeyValidator {
                 if message.contains("MANTENIMIENTO") { throw KeyError.maintenance }
                 if message.contains("suspendida") { throw KeyError.banned }
                 if message.contains("vencido") { throw KeyError.expired }
+                if message.contains("Límite") || message.contains("límite") || message.contains("Limite") {
+                    throw KeyError.deviceLimitReached(message)
+                }
                 if message.contains("dispositivo") { throw KeyError.wrongDevice }
                 if message.contains("DESACTUALIZADA") { throw KeyError.outdated }
+                throw KeyError.custom(message)
             }
             if status == "NOT_FOUND" { throw KeyError.notFound }
-            throw KeyError.invalidResponse
+            throw KeyError.custom(message)
         }
 
         guard let result = json["result"] as? [String: Any],

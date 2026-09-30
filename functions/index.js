@@ -58,16 +58,29 @@ exports.validateLicense = functions.https.onCall(async (data, context) => {
         }
     }
 
-    // 5. Check HWID Binding
-    let currentHwid = licenseData.hwid;
-    if (currentHwid) {
-        if (currentHwid !== hwid) {
-            throw new functions.https.HttpsError("permission-denied", "Esta licencia pertenece a otro dispositivo.");
-        }
+    // 5. Check HWID Binding (Multi-Dispositivo)
+    let maxDevices = Number(licenseData.maxDevices) || 1;
+    let hwids = [];
+    if (Array.isArray(licenseData.hwids)) {
+        hwids = licenseData.hwids;
+    } else if (licenseData.hwid) {
+        hwids = [licenseData.hwid];
+    }
+
+    if (hwids.includes(hwid)) {
+        // Dispositivo ya registrado y autorizado
+    } else if (hwids.length < maxDevices) {
+        // Nuevo dispositivo con cupo disponible
+        hwids.push(hwid);
+        await doc.ref.update({
+            hwids: hwids,
+            hwid: hwids[0]
+        });
     } else {
-        // First activation - bind HWID using Admin SDK (bypasses Firestore Rules)
-        await doc.ref.update({ hwid: hwid });
-        currentHwid = hwid;
+        const msg = maxDevices === 1
+            ? "Esta licencia pertenece a otro dispositivo."
+            : `Límite de dispositivos alcanzado (${hwids.length}/${maxDevices}).`;
+        throw new functions.https.HttpsError("permission-denied", msg);
     }
 
     // 6. Generate Custom Token
