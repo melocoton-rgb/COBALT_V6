@@ -397,8 +397,8 @@ public struct MoonPlaceView: View {
     @AppStorage("lastSeenAnnouncement") private var lastSeenAnnouncement = ""
     @ObservedObject private var accentStore = AccentColorStore.shared
 
-    // Heartbeat timer (5 minutos = 300 segundos)
-    let heartbeatTimer = Timer.publish(every: 300, on: .main, in: .common).autoconnect()
+    // Heartbeat timer (30 segundos para revisión constante)
+    let heartbeatTimer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     public init() {}
 
@@ -496,7 +496,23 @@ public struct MoonPlaceView: View {
         .onReceive(heartbeatTimer) { _ in
             if auth.isAuthenticated && scenePhase == .active {
                 auth.updateOnlineStatus(isOnline: true)
-                Task { await auth.fetchGlobalSettings() }
+                Task { 
+                    await auth.fetchGlobalSettings()
+                    do {
+                        try await auth.checkAccess()
+                    } catch {
+                        if let keyErr = error as? MoonKeyValidator.KeyError,
+                           (keyErr == .banned || keyErr == .maintenance || keyErr == .expired) {
+                            await MainActor.run {
+                                DispatchQueue.global(qos: .userInitiated).async {
+                                    DevicePatchService.restoreAllActive()
+                                }
+                                auth.logout()
+                                message = keyErr.errorDescription
+                            }
+                        }
+                    }
+                }
             }
         }
         .onAppear {
