@@ -397,8 +397,8 @@ public struct MoonPlaceView: View {
     @AppStorage("lastSeenAnnouncement") private var lastSeenAnnouncement = ""
     @ObservedObject private var accentStore = AccentColorStore.shared
 
-    // Heartbeat timer (30 segundos para revisión constante)
-    let heartbeatTimer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    // Heartbeat timer (120 segundos para revisión constante)
+    let heartbeatTimer = Timer.publish(every: 120, on: .main, in: .common).autoconnect()
 
     public init() {}
 
