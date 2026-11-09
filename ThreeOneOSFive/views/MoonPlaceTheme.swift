@@ -28,117 +28,299 @@ extension Color {
 }
 
 // MARK: - Moon Place Theme
-/// Central design system for the Moon Place interface.
+/// Central design system for the COBALT Luxury Black & Gold interface.
 enum MoonPlaceTheme {
     // MARK: Core palette
-    static let background = Color(hex: "#08090B")
-    static let surface = Color(hex: "#111318")
-    static let surfaceSecondary = Color(hex: "#181B22")
+    static let background = Color(hex: "#060709")
+    static let surface = Color(hex: "#101014").opacity(0.85)
+    static let surfaceSecondary = Color(hex: "#14151B")
     static let surfaceHighlight = Color.white.opacity(0.04)
-    static let border = Color(hex: "#272B34")
+    static let border = Color(hex: "#D49A38")
 
-    static var accent: Color { AccentColorStore.shared.accentColor }
-    static var accentBlue: Color { AccentColorStore.shared.accentColor } // Unified accent
-    static let danger = Color(red: 0.95, green: 0.20, blue: 0.20)
-    static let success = Color(red: 0.20, green: 0.90, blue: 0.40)
+    // Luxury Gold Accents
+    static let goldLight   = Color(hex: "#FFF4B8")
+    static let goldPrimary = Color(hex: "#F5C242")
+    static let goldMedium  = Color(hex: "#E5A93C")
+    static let goldDark    = Color(hex: "#9E6E1A")
+    static let goldDeep    = Color(hex: "#4E360F")
 
-    static let textPrimary = Color(hex: "#F5F7FA")
-    static let textSecondary = Color(hex: "#9299A6")
+    static var accent: Color { goldMedium }
+    static var accentBlue: Color { goldMedium }
+    static let danger = Color(hex: "#E53935")
+    static let success = Color(hex: "#22C55E")
 
-    // MARK: Gradients (Flattened for sober look)
-    static let heroGradient = LinearGradient(
-        colors: [accent, accent],
+    static let textPrimary = Color(hex: "#FFFFFF")
+    static let textSecondary = Color(hex: "#9E9E9E")
+
+    // MARK: Gradients
+    static let goldGradient = LinearGradient(
+        colors: [goldLight, goldMedium, goldDark],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
 
-    static let buttonGradient = LinearGradient(
-        colors: [accent, accent],
-        startPoint: .leading,
-        endPoint: .trailing
+    static let goldBorderGradient = LinearGradient(
+        colors: [
+            Color(hex: "#FFECA0"),
+            Color(hex: "#D49A38"),
+            Color(hex: "#4E360F"),
+            Color(hex: "#E5A93C")
+        ],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
     )
 
+    static let goldActiveTabGradient = LinearGradient(
+        colors: [
+            Color(hex: "#FFF4B8"),
+            Color(hex: "#F5C242"),
+            Color(hex: "#D99318")
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    static let goldTextGradient = LinearGradient(
+        colors: [
+            Color(hex: "#FFF7C2"),
+            Color(hex: "#E8B244"),
+            Color(hex: "#9C6A18")
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
+    static let heroGradient = goldGradient
+    static let buttonGradient = goldGradient
+
     static let backgroundGradient = LinearGradient(
-        colors: [background, background],
+        colors: [background, Color(hex: "#0A0B0E")],
         startPoint: .top,
         endPoint: .bottom
     )
 
     // MARK: Metrics
-    static let cornerRadius: CGFloat = 14 // Slightly more sober radius
+    static let cornerRadius: CGFloat = 18
 }
 
-// MARK: - Glow
+// MARK: - Luxury Card Modifier
+struct CobaltGoldCardModifier: ViewModifier {
+    var cornerRadius: CGFloat = 18
+    var innerPadding: CGFloat = 16
+
+    func body(content: Content) -> some View {
+        content
+            .padding(innerPadding)
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(Color(hex: "#101014").opacity(0.85))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.3)
+                    )
+                    .shadow(color: Color(hex: "#E5A93C").opacity(0.32), radius: 8, x: 0, y: 1)
+            )
+    }
+}
+
+// MARK: - Glow Modifier
 private struct MoonPlaceGlowModifier: ViewModifier {
     var color: Color
     var radius: CGFloat
 
     func body(content: Content) -> some View {
-        // Reduced glow intensity as requested
         content
-            .shadow(color: color.opacity(0.15), radius: radius / 2)
+            .shadow(color: color.opacity(0.35), radius: radius)
     }
 }
 
 extension View {
-    /// Soft neon glow used across the Moon Place interface.
-    func moonGlow(_ color: Color = MoonPlaceTheme.accent, radius: CGFloat = 10) -> some View {
+    /// Soft golden neon glow used across the COBALT interface.
+    func moonGlow(_ color: Color = MoonPlaceTheme.goldMedium, radius: CGFloat = 8) -> some View {
         modifier(MoonPlaceGlowModifier(color: color, radius: radius))
     }
-}
 
-// MARK: - Card container
-private struct MoonPlaceCardModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: MoonPlaceTheme.cornerRadius, style: .continuous)
-                    .fill(MoonPlaceTheme.surface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MoonPlaceTheme.cornerRadius, style: .continuous)
-                            .strokeBorder(MoonPlaceTheme.border, lineWidth: 1)
-                    )
-            )
+    /// Luxury gold card look with glowing borders.
+    func cobaltGoldCard(cornerRadius: CGFloat = 18, innerPadding: CGFloat = 16) -> some View {
+        modifier(CobaltGoldCardModifier(cornerRadius: cornerRadius, innerPadding: innerPadding))
     }
-}
 
-extension View {
-    /// Premium dark card look for panels and rows.
     func moonCard() -> some View {
-        modifier(MoonPlaceCardModifier())
+        modifier(CobaltGoldCardModifier())
     }
 }
 
-// MARK: - Particle field
-private struct MoonPlaceParticle: Identifiable {
-    let id = UUID()
-    let x: Double          // 0...1 relative width
-    let yOffset: Double    // extra travel above the top edge
-    let radius: Double
-    let speed: Double
-    let phase: Double
-    let colorIndex: Int
-}
-
-/// Lightweight animated particle field (~22 Canvas particles, 30 fps cap, GPU friendly).
-struct MoonPlaceParticleField: View {
-    @State private var particles: [MoonPlaceParticle] = []
-
-    private static let palette: [Color] = [
-        MoonPlaceTheme.accent,
-        MoonPlaceTheme.accentBlue,
-        Color(red: 0.2, green: 0.7, blue: 1.0)
-    ]
-
+// MARK: - Diamond Divider
+struct CobaltDiamondDivider: View {
     var body: some View {
-        // Particles removed/disabled as requested to avoid excessive decorative animations
-        Color.clear
-            .allowsHitTesting(false)
-    }
+        HStack(spacing: 8) {
+            LinearGradient(
+                colors: [Color.clear, Color(hex: "#D49A38").opacity(0.6), Color(hex: "#FFF2A3")],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: 1)
 
-    private func seed() {
-        // No-op
+            Image(systemName: "diamond.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(Color(hex: "#F5C242"))
+                .shadow(color: Color(hex: "#E5A93C").opacity(0.6), radius: 3)
+
+            LinearGradient(
+                colors: [Color(hex: "#FFF2A3"), Color(hex: "#D49A38").opacity(0.6), Color.clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: 1)
+        }
+        .frame(maxWidth: 160)
+        .padding(.vertical, 4)
     }
 }
 
+// MARK: - Luxury Golden Wave Ribbons Background
+struct CobaltGoldWavesBackground: View {
+    var body: some View {
+        ZStack {
+            Color(hex: "#060709")
+                .ignoresSafeArea()
+
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+
+                // Top-left golden wave ribbon
+                Path { p in
+                    p.move(to: CGPoint(x: -20, y: h * 0.18))
+                    p.addCurve(to: CGPoint(x: w * 0.75, y: -20),
+                               control1: CGPoint(x: w * 0.15, y: h * 0.12),
+                               control2: CGPoint(x: w * 0.45, y: h * 0.02))
+                    p.addLine(to: CGPoint(x: -20, y: -20))
+                    p.closeSubpath()
+                }
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: "#D49A38").opacity(0.28),
+                            Color(hex: "#E5A93C").opacity(0.12),
+                            Color.clear
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+                // Top-left dynamic ribbon stroke
+                Path { p in
+                    p.move(to: CGPoint(x: -10, y: h * 0.15))
+                    p.addCurve(to: CGPoint(x: w * 0.85, y: -10),
+                               control1: CGPoint(x: w * 0.18, y: h * 0.10),
+                               control2: CGPoint(x: w * 0.48, y: h * 0.01))
+                }
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: "#FFF4B8").opacity(0.7),
+                            Color(hex: "#E5A93C").opacity(0.5),
+                            Color.clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 3
+                )
+                .blur(radius: 1)
+
+                // Second subtle top ribbon
+                Path { p in
+                    p.move(to: CGPoint(x: -10, y: h * 0.12))
+                    p.addCurve(to: CGPoint(x: w * 0.65, y: -10),
+                               control1: CGPoint(x: w * 0.12, y: h * 0.07),
+                               control2: CGPoint(x: w * 0.38, y: -5))
+                }
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: "#E5A93C").opacity(0.4),
+                            Color(hex: "#AA751E").opacity(0.2),
+                            Color.clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 1.5
+                )
+
+                // Bottom-right golden wave ribbon
+                Path { p in
+                    p.move(to: CGPoint(x: w * 0.15, y: h + 20))
+                    p.addCurve(to: CGPoint(x: w + 20, y: h * 0.82),
+                               control1: CGPoint(x: w * 0.55, y: h * 0.98),
+                               control2: CGPoint(x: w * 0.85, y: h * 0.90))
+                    p.addLine(to: CGPoint(x: w + 20, y: h + 20))
+                    p.closeSubpath()
+                }
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.clear,
+                            Color(hex: "#E5A93C").opacity(0.12),
+                            Color(hex: "#D49A38").opacity(0.25)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+                // Bottom-right dynamic ribbon stroke
+                Path { p in
+                    p.move(to: CGPoint(x: w * 0.1, y: h + 10))
+                    p.addCurve(to: CGPoint(x: w + 10, y: h * 0.84),
+                               control1: CGPoint(x: w * 0.5, y: h * 0.97),
+                               control2: CGPoint(x: w * 0.82, y: h * 0.88))
+                }
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.clear,
+                            Color(hex: "#E5A93C").opacity(0.5),
+                            Color(hex: "#FFF4B8").opacity(0.8)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 3
+                )
+                .blur(radius: 1)
+
+                // Second subtle bottom ribbon
+                Path { p in
+                    p.move(to: CGPoint(x: w * 0.35, y: h + 10))
+                    p.addCurve(to: CGPoint(x: w + 10, y: h * 0.89),
+                               control1: CGPoint(x: w * 0.65, y: h * 0.99),
+                               control2: CGPoint(x: w * 0.88, y: h * 0.94))
+                }
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.clear,
+                            Color(hex: "#AA751E").opacity(0.2),
+                            Color(hex: "#E5A93C").opacity(0.4)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    lineWidth: 1.5
+                )
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+struct MoonPlaceParticleField: View {
+    var body: some View {
+        Color.clear.allowsHitTesting(false)
+    }
+}

@@ -86,9 +86,9 @@ struct CobaltSplashView: View {
     // Sound
     private let sound = CobaltSoundEngine.shared
 
-    private let accent   = Color(hex: "#168BFF")
-    private let accentLo = Color(hex: "#0D5FCC")
-    private let bg       = Color(hex: "#08090B")
+    private let accent   = Color(hex: "#F5C242")
+    private let accentLo = Color(hex: "#D49A38")
+    private let bg       = Color(hex: "#060709")
 
     private let messages = [
         "INITIALIZING CORE",
@@ -326,7 +326,7 @@ struct CobaltSplashView: View {
                     Spacer()
                     HStack {
                         Spacer()
-                        Text("SYS::COBALT_V5.2 // BUILD_OK")
+                        Text("SYS::COBALT_V6.0 // BUILD_OK")
                             .font(.system(size: 9, weight: .regular, design: .monospaced))
                             .foregroundStyle(accent.opacity(0.2))
                             .opacity(hexOpacity)

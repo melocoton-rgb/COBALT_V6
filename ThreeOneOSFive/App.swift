@@ -33,7 +33,7 @@ struct ThreeOneOSFiveApp: App {
         // Advanced Defenses (Sysctl, Frida, Dylib hooks, Obfuscation)
         SecurityDefenses.shared.startActiveDefenses()
         
-        log("app: COBALT V5.2 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: COBALT V6 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private func copyBundledPatches() {
@@ -43,7 +43,29 @@ struct ThreeOneOSFiveApp: App {
         let fileManager = FileManager.default
         guard let enumerator = fileManager.enumerator(at: bundlePatchesURL, includingPropertiesForKeys: nil) else { return }
         
-        let key = "COBALT_V5_2_SECURE_PATCH_XOR_KEY".data(using: .utf8)!
+        let key = "COBALT_V6_SECURE_PATCH_XOR_KEY".data(using: .utf8)!
+        
+        // Remove legacy obsolete hologram patches from older versions
+        let legacyObsoleteNames = [
+            "HOLO ARMAS BORDES FFMAX.3105",
+            "HOLO ARMAS BORDES2 FFMAX.3105",
+            "HOLOGRAMA  PERSONAJES FFMAX.3105",
+            "HOLOGRAMA ARMAS BORDES FFMAX.3105",
+            "HOLOGRAMA RGB 1 FFMAX.3105",
+            "HOLOGRAMA RGB 2 FFMAX.3105",
+            "HOLOGRAMA RGB 3 FFMAX.3105",
+            "HOLOGRAMA PERSONAJE FFTH.3105",
+            "HOLOGRAMA PERSONAJE2 FFTH.3105",
+            "HOLOGRAMA RGB 1 FFTH.3105",
+            "HOLOGRAMA RGB 2 FFTH.3105",
+            "HOLOGRAMA RGB 3 FFTH.3105"
+        ]
+        for legacyName in legacyObsoleteNames {
+            let legacyURL = destRoot.appendingPathComponent(legacyName)
+            if fileManager.fileExists(atPath: legacyURL.path) {
+                try? fileManager.removeItem(at: legacyURL)
+            }
+        }
         
         for case let url as URL in enumerator where url.pathExtension.lowercased() == "bin" {
             let originalName = url.deletingPathExtension().lastPathComponent

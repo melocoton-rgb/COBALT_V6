@@ -21,7 +21,7 @@ jobs:
         run: |
           xcodebuild archive \
             -project ThreeOneOSFive.xcodeproj \
-            -scheme "COBALT V5.2" \
+            -scheme "COBALT V6" \
             -configuration Release \
             -sdk iphoneos \
             -archivePath "$RUNNER_TEMP/3105.xcarchive" \
@@ -38,7 +38,7 @@ jobs:
             echo "Encrypting Parches_Incluidos..."
             python3 -c '
             import os, glob
-            key = b"COBALT_V5_2_SECURE_PATCH_XOR_KEY"
+            key = b"COBALT_V6_SECURE_PATCH_XOR_KEY"
             files = []
             for ext in ("*.3105", "*.zip", "*.patch"):
                 files.extend(glob.glob("Parches_Incluidos/**/" + ext, recursive=True))
@@ -57,13 +57,13 @@ jobs:
           cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
           mkdir -p dist
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/Payload" "dist/COBALT_V5.2.ipa"
+            "$RUNNER_TEMP/Payload" "dist/COBALT_V6.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: COBALT_V5.2-ipa
-          path: dist/COBALT_V5.2.ipa
+          name: COBALT_V6-ipa
+          path: dist/COBALT_V6.ipa
           if-no-files-found: error
 
       - name: Upload build log on failure

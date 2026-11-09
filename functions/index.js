@@ -90,7 +90,7 @@ exports.validateLicense = functions.https.onCall(async (data, context) => {
     // We inject the 'client' claim to differentiate from admins.
     const customClaims = {
         client: true,
-        version: "V5.2"
+        version: "V6"
     };
 
     try {
