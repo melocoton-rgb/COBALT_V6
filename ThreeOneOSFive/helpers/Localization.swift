@@ -7,6 +7,17 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case vietnamese = "vi"
     case simplifiedChinese = "zh-Hans"
 
+    static var defaultLanguage: AppLanguage {
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? ""
+        if preferred.hasPrefix("vi") {
+            return .vietnamese
+        } else if preferred.hasPrefix("zh") {
+            return .simplifiedChinese
+        } else {
+            return .english
+        }
+    }
+
     var id: String { rawValue }
     var locale: Locale { Locale(identifier: rawValue) }
 

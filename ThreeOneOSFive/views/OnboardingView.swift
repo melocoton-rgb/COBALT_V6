@@ -1,500 +1,336 @@
 import SwiftUI
 
-private enum OnboardingStep: Int, CaseIterable {
-    case language = 0, welcome, versions, install
-
-    var next: OnboardingStep? { Self(rawValue: rawValue + 1) }
-    var prev: OnboardingStep? { Self(rawValue: rawValue - 1) }
-}
-
-private enum OnboardingNavigationDirection {
-    case forward
-    case backward
+private enum OnboardingStage {
+    case welcome
+    case terms
 }
 
 struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
-    @State private var step: OnboardingStep = .language
-    @State private var navigationDirection: OnboardingNavigationDirection = .forward
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.defaultLanguage.rawValue
+    
+    @State private var stage: OnboardingStage = .welcome
+    @StateObject private var termsStore = TermsStore()
+    
     var onComplete: () -> Void
 
-    private var language: AppLanguage { AppLanguage(rawValue: languageCode) ?? .english }
+    private var language: AppLanguage {
+        AppLanguage(rawValue: languageCode) ?? .english
+    }
+
     private var motionAnimation: Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 0.24)
+        reduceMotion ? nil : .easeInOut(duration: 0.28)
+    }
+
+    private var compatibility: ExploitSupportPolicy.SystemCompatibilityResult {
+        ExploitSupportPolicy.evaluateDeviceCompatibility()
     }
 
     var body: some View {
         ZStack {
-            AppTheme.pageBackground
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                header
-                pageContent
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            controls
-        }
-        .tint(AppTheme.accent)
-    }
-
-    private var header: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 6) {
-                ForEach(OnboardingStep.allCases, id: \.rawValue) { s in
-                    Capsule()
-                        .fill(s.rawValue <= step.rawValue ? AppTheme.accent : Color.secondary.opacity(0.22))
-                        .frame(height: 4)
-                        .frame(maxWidth: s == step ? 28 : 18)
-                        .animation(motionAnimation, value: step)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(maxWidth: 560)
-            .padding(.horizontal, 20)
-
-            Text(language.text("onboarding.step", "\(step.rawValue + 1)", "\(OnboardingStep.allCases.count)"))
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        }
-        .padding(.top, 16)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity)
-        .background(AppTheme.pageBackground)
-    }
-
-    @ViewBuilder
-    private var pageContent: some View {
-        ZStack {
-            ForEach(OnboardingStep.allCases, id: \.rawValue) { s in
-                if s == step {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        page(for: s)
-                            .frame(maxWidth: 560)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 12)
-                            .padding(.bottom, 28)
-                    }
-                    .transition(pageTransition)
-                    .id(s.rawValue)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
-    }
-
-    private var pageTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        let insertionEdge: Edge = navigationDirection == .forward ? .trailing : .leading
-        let removalEdge: Edge = navigationDirection == .forward ? .leading : .trailing
-        return .asymmetric(
-            insertion: .move(edge: insertionEdge).combined(with: .opacity),
-            removal: .move(edge: removalEdge).combined(with: .opacity)
-        )
-    }
-
-    @ViewBuilder
-    private func page(for s: OnboardingStep) -> some View {
-        switch s {
-        case .language: languagePage
-        case .welcome: welcomePage
-        case .versions: versionsPage
-        case .install: installPage
-        }
-    }
-
-    private var languagePage: some View {
-        VStack(spacing: 24) {
-            AppLogo(size: 72)
-
-            VStack(spacing: 8) {
-                Text(language.text("onboarding.language_title"))
-                    .font(.title2.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(language.text("onboarding.language_subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(spacing: 12) {
-                ForEach(AppLanguage.allCases) { option in
-                    let isSelected = languageCode == option.rawValue
-                    Button {
-                        languageCode = option.rawValue
-                    } label: {
-                        HStack(spacing: 12) {
-                            Text(option.displayName)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                            if isSelected {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppTheme.accent)
-                                    .font(.title3)
-                                    .transition(.scale.combined(with: .opacity))
-                            } else {
-                                Image(systemName: "circle")
-                                    .foregroundStyle(.secondary.opacity(0.5))
-                            }
+            switch stage {
+            case .welcome:
+                welcomeScreen
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .move(edge: .leading).combined(with: .opacity),
+                                removal: .move(edge: .leading).combined(with: .opacity)
+                            )
+                    )
+            case .terms:
+                TermsView(
+                    store: termsStore,
+                    isReviewMode: false,
+                    onBack: {
+                        withAnimation(motionAnimation) {
+                            stage = .welcome
                         }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 56)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(uiColor: .secondarySystemBackground))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(isSelected ? AppTheme.accent : Color.secondary.opacity(0.12), lineWidth: 1)
-                                )
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    },
+                    onAccepted: {
+                        OnboardingStore.markCompleted()
+                        onComplete()
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .animation(motionAnimation, value: languageCode)
-                }
+                )
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .trailing).combined(with: .opacity)
+                        )
+                )
             }
-
-            Text(language.text("onboarding.language_hint", language.displayName))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
     }
 
-    private var welcomePage: some View {
+    // MARK: - Screen 1: Welcome to COBALT (Identidad Azul Original + Detección iOS)
+
+    private var welcomeScreen: some View {
         ZStack {
-            // Dark COBALT background for the welcome page only
+            // Fondo azul oscuro original
             LinearGradient(
                 colors: [Color(red: 0.02, green: 0.05, blue: 0.12), Color(red: 0.01, green: 0.02, blue: 0.06)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            .clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color.blue.opacity(0.3), lineWidth: 1)
+            .ignoresSafeArea()
+
+            // Iluminación y resplandor ambiental azul
+            RadialGradient(
+                colors: [Color.blue.opacity(0.24), Color.clear],
+                center: .top,
+                startRadius: 0,
+                endRadius: 380
             )
+            .ignoresSafeArea()
 
-            // Ambient glow
-            RadialGradient(colors: [Color.blue.opacity(0.2), Color.clear], center: .topLeading, startRadius: 0, endRadius: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+            VStack(spacing: 0) {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 24) {
+                        Spacer().frame(height: 16)
 
-            VStack(spacing: 28) {
-                // Cobalt logo
-                Image("CobaltLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 110, height: 110)
-                    .clipShape(Circle())
-                    .shadow(color: Color.blue.opacity(0.7), radius: 18, x: 0, y: 0)
+                        // Logotipo EA / Cobalt Original
+                        Image("CobaltLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 110, height: 110)
+                            .clipShape(Circle())
+                            .shadow(color: Color.blue.opacity(0.7), radius: 18, x: 0, y: 0)
 
-                VStack(spacing: 10) {
-                    Text(language.text("onboarding.welcome_title"))
-                        .font(.system(size: 28, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                        // Título y Subtítulo originales
+                        VStack(spacing: 8) {
+                            Text(language.text("onboarding.welcome_title"))
+                                .font(.system(size: 28, weight: .black, design: .rounded))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
 
-                    Text(language.text("onboarding.welcome_message"))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.75))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .tracking(1)
+                            Text(language.text("onboarding.welcome_message"))
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.75))
+                                .multilineTextAlignment(.center)
+                                .tracking(1)
+                        }
+
+                        // Badge de identidad oficial
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
+                            Text(language.text("onboarding.welcome_badge"))
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 9)
+                        .background(Color.blue.opacity(0.12), in: Capsule())
+                        .overlay(Capsule().stroke(Color.blue.opacity(0.4), lineWidth: 1))
+
+                        // Card: Detección Automática de Compatibilidad con iOS
+                        iosCompatibilityCard
+
+                        Spacer().frame(height: 16)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 24)
                 }
 
-                // Badge
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
-                    Text(language.text("onboarding.welcome_badge"))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .background(Color.blue.opacity(0.12), in: Capsule())
-                .overlay(Capsule().stroke(Color.blue.opacity(0.4), lineWidth: 1))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                // Botón inferior para continuar al paso 2 (Términos)
+                welcomeBottomBar
             }
-            .padding(32)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
     }
 
+    // MARK: - Tarjeta de Detección de Compatibilidad iOS
 
-    private var versionsPage: some View {
-        VStack(spacing: 20) {
-            featureIcon(systemName: "iphone.gen2", color: AppTheme.accent)
+    private var iosCompatibilityCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // Cabecera de la tarjeta
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.blue.opacity(0.2))
+                        .frame(width: 34, height: 34)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.blue.opacity(0.4), lineWidth: 1)
+                        )
+                    Image(systemName: "iphone.gen2")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Color(red: 0.35, green: 0.7, blue: 1.0))
+                }
 
-            VStack(spacing: 8) {
-                Text(language.text("onboarding.versions_title"))
-                    .font(.title3.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(language.text("onboarding.versions_subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text("Compatibilidad del Sistema")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+
+                Spacer()
+
+                // Indicador visual verde (compatible) o rojo (no compatible)
+                statusPill
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                versionRow(icon: "checkmark.circle.fill", title: "iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range, color: .green)
-                versionRow(icon: "checkmark.circle.fill", title: "iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range, color: .green)
-                versionRow(icon: "checkmark.circle.fill", title: "iOS 26", value: ExploitSupportPolicy.verifiedIOS26Range, color: .green)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        Text("iOS 27.0").font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Text(language.text("onboarding.beta")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    }
-                    ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { v in
-                        let betaLabel = language.text("onboarding.developer_beta", "\(v.beta)")
-                            + (v.publicBeta.map {
-                                " · " + language.text("onboarding.public_beta", "\($0)")
-                            } ?? "")
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) {
-                                Text(betaLabel)
-                                Spacer()
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(betaLabel)
-                                Text(v.build)
-                                    .font(.caption.monospaced().weight(.medium))
-                            }
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.leading, 24)
-                    }
-                }
-                .padding(12)
-                .background(
-                    Color(uiColor: .secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            Divider()
+                .background(Color.blue.opacity(0.25))
+
+            // Información detallada de versión y hardware
+            VStack(spacing: 9) {
+                infoRow(
+                    label: "Dispositivo detectado",
+                    value: "\(AppInfo.hardwareDisplayName) (\(compatibility.build))"
+                )
+
+                infoRow(
+                    label: "Versión de iOS",
+                    value: compatibility.formattedVersion,
+                    highlightColor: compatibility.isCompatible ? .green : .red
+                )
+
+                infoRow(
+                    label: "Versión máxima admitida",
+                    value: compatibility.maximumSupported,
+                    highlightColor: Color(red: 0.4, green: 0.75, blue: 1.0)
                 )
             }
 
-            Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+                .background(Color.blue.opacity(0.25))
+
+            // Mensaje de estado dinámico
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: compatibility.isCompatible ? "checkmark.circle.fill" : (compatibility.isVerifiable ? "xmark.octagon.fill" : "exclamationmark.triangle.fill"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(compatibility.isCompatible ? Color.green : (compatibility.isVerifiable ? Color.red : Color.orange))
+                    .padding(.top, 1)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(compatibility.statusMessage)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(compatibility.isCompatible ? Color.green.opacity(0.95) : (compatibility.isVerifiable ? Color.red.opacity(0.95) : Color.orange))
+
+                    Text("Rangos admitidos: iOS 17.0–17.7.x · 18.0–18.7.1 · 26.0–26.6.1")
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Color(red: 0.04, green: 0.08, blue: 0.18).opacity(0.85),
+            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(
+                    compatibility.isCompatible
+                        ? Color.blue.opacity(0.4)
+                        : Color.red.opacity(0.45),
+                    lineWidth: 1
+                )
+        )
     }
 
-    private var installPage: some View {
-        VStack(spacing: 20) {
-            featureIcon(systemName: "exclamationmark.shield.fill", color: .orange)
+    private var statusPill: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(compatibility.isCompatible ? Color.green : (compatibility.isVerifiable ? Color.red : Color.orange))
+                .frame(width: 8, height: 8)
+                .shadow(
+                    color: compatibility.isCompatible ? Color.green.opacity(0.8) : Color.red.opacity(0.8),
+                    radius: 4
+                )
 
-            VStack(spacing: 8) {
-                Text(language.text("onboarding.install_title"))
-                    .font(.title3.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(language.text("onboarding.install_message"))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                installBullet(icon: "checkmark.seal.fill", text: language.text("onboarding.install_ok"), color: .green)
-                installBullet(icon: "xmark.octagon.fill", text: language.text("onboarding.install_bad"), color: .red)
-                installBullet(icon: "exclamationmark.triangle.fill", text: language.text("onboarding.install_jailbreak"), color: .orange)
-            }
-            .padding(14)
-            .background(
-                Color(uiColor: .secondarySystemBackground),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-
-            Text(language.text("onboarding.install_footer"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(compatibility.statusTitle)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(compatibility.isCompatible ? Color.green : (compatibility.isVerifiable ? Color.red : Color.orange))
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            (compatibility.isCompatible ? Color.green : (compatibility.isVerifiable ? Color.red : Color.orange))
+                .opacity(0.14),
+            in: Capsule()
+        )
+        .overlay(
+            Capsule()
+                .stroke(
+                    (compatibility.isCompatible ? Color.green : (compatibility.isVerifiable ? Color.red : Color.orange))
+                        .opacity(0.45),
+                    lineWidth: 1
+                )
+        )
     }
 
-    private func featureIcon(systemName: String, color: Color) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground))
+    private func infoRow(label: String, value: String, highlightColor: Color? = nil) -> some View {
+        HStack {
+            Text(label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.65))
+
+            Spacer()
+
+            Text(value)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundStyle(highlightColor ?? .white.opacity(0.9))
+        }
+    }
+
+    private var welcomeBottomBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+                .background(Color.blue.opacity(0.2))
+
+            Button(action: {
+                withAnimation(motionAnimation) {
+                    stage = .terms
+                }
+            }) {
+                HStack(spacing: 8) {
+                    Text("Continuar")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(
+                    LinearGradient(
+                        colors: [Color(red: 0.15, green: 0.45, blue: 0.95), Color(red: 0.08, green: 0.3, blue: 0.8)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(color.opacity(0.3), lineWidth: 1)
+                        .stroke(Color.blue.opacity(0.5), lineWidth: 1)
                 )
-            Image(systemName: systemName)
-                .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(color)
-        }
-        .frame(width: 72, height: 72)
-        .accessibilityHidden(true)
-    }
-
-    private func versionRow(icon: String, title: String, value: String, color: Color) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(color)
-                Text(title).fontWeight(.semibold)
-                Spacer()
-                Text(value)
-                    .font(.subheadline.monospaced())
-                    .foregroundStyle(.secondary)
+                .shadow(color: Color.blue.opacity(0.4), radius: 12, y: 4)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 10) {
-                    Image(systemName: icon)
-                        .foregroundStyle(color)
-                    Text(title)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
-                }
-                Text(value)
-                    .font(.subheadline.monospaced())
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 26)
-            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 22)
+            .padding(.top, 14)
+            .padding(.bottom, 24)
         }
-        .font(.subheadline)
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private func installBullet(icon: String, text: String, color: Color) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(color)
-                .font(.body.weight(.semibold))
-                .frame(width: 20)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    controlButtons
-                }
-                VStack(spacing: 10) {
-                    controlButtons
-                }
-            }
-            .frame(maxWidth: 560)
-            .padding(.horizontal, 20)
-        }
-        .padding(.top, 12)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-        .overlay(alignment: .top) {
-            Divider()
-        }
-    }
-
-    @ViewBuilder
-    private var controlButtons: some View {
-        if step != .language {
-            Button {
-                guard let previousStep = step.prev else { return }
-                navigate(to: previousStep, direction: .backward)
-            } label: {
-                Label(language.text("common.back"), systemImage: "chevron.left")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-        }
-
-        Button {
-            if let nextStep = step.next {
-                navigate(to: nextStep, direction: .forward)
-            } else {
-                onComplete()
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(language.text(step == .install ? "common.finish" : "common.next"))
-                if step != .install {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-    }
-
-    private func navigate(to destination: OnboardingStep, direction: OnboardingNavigationDirection) {
-        withAnimation(motionAnimation) {
-            navigationDirection = direction
-            step = destination
-        }
+        .background(
+            Color(red: 0.015, green: 0.03, blue: 0.08)
+                .ignoresSafeArea(edges: .bottom)
+        )
     }
 }
 
+// MARK: - Onboarding Persistence & State Management
+
 enum OnboardingStore {
     static let completedVersionKey = "onboarding.completedVersion"
-    static let completedFingerprintKey = "onboarding.completedFingerprint"
+    static let completedWelcomeKey = "cobalt.onboarding.welcome.completed"
 
     static var currentVersion: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "6.0"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return "\(v) (\(b))"
-    }
-
-    /// Per-install token: executable mtime changes on every overwrite even if version stays the same.
-    static var bundleToken: String {
-        if let exe = Bundle.main.executablePath,
-           let attrs = try? FileManager.default.attributesOfItem(atPath: exe),
-           let date = attrs[.modificationDate] as? Date {
-            return String(Int(date.timeIntervalSince1970))
-        }
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: Bundle.main.bundlePath),
-           let date = (attrs[.creationDate] as? Date) ?? (attrs[.modificationDate] as? Date) {
-            return String(Int(date.timeIntervalSince1970))
-        }
-        return "0"
-    }
-
-    static var currentFingerprint: String { "\(currentVersion)#\(bundleToken)" }
-
-    static var completedVersion: String? {
-        UserDefaults.standard.string(forKey: completedVersionKey)
-    }
-
-    static var completedFingerprint: String? {
-        UserDefaults.standard.string(forKey: completedFingerprintKey)
     }
 
     static func shouldShow() -> Bool {
@@ -502,24 +338,23 @@ enum OnboardingStore {
         if ProcessInfo.processInfo.arguments.contains("--skip-onboarding") { return false }
         if ProcessInfo.processInfo.arguments.contains("--reset-onboarding") { return true }
 #endif
-        let fp = currentFingerprint
-        if let stored = completedFingerprint, !stored.isEmpty {
-            return stored != fp
-        }
-        // Migration: old installs only have completedVersion
-        if let completed = completedVersion, !completed.isEmpty {
-            if completed == currentVersion {
-                // Same version, migrate silently — next overwrite will be detected via fingerprint
-                UserDefaults.standard.set(fp, forKey: completedFingerprintKey)
-                return false
-            }
+        // Si el usuario aún no completó la bienvenida, mostrar flujo inicial
+        let welcomeCompleted = UserDefaults.standard.bool(forKey: completedWelcomeKey)
+        if !welcomeCompleted {
             return true
         }
-        return true
+
+        // Si ya completó la bienvenida, comprobar si aceptó los términos actuales
+        let acceptedTermsVersion = UserDefaults.standard.integer(forKey: "cobalt_accepted_terms_version")
+        if acceptedTermsVersion < TermsStore.currentTermsVersion {
+            return true
+        }
+
+        return false
     }
 
     static func markCompleted() {
+        UserDefaults.standard.set(true, forKey: completedWelcomeKey)
         UserDefaults.standard.set(currentVersion, forKey: completedVersionKey)
-        UserDefaults.standard.set(currentFingerprint, forKey: completedFingerprintKey)
     }
 }

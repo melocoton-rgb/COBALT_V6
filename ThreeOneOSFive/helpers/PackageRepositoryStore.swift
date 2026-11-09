@@ -361,8 +361,7 @@ final class PackageRepositoryStore: ObservableObject {
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.7.1", builds: nil),
-            PackageOSRange(minimum: "26.0", maximum: "26.6.1", builds: nil),
-            PackageOSRange(minimum: "27.0", maximum: "27.0", builds: ["24A5390f"])
+            PackageOSRange(minimum: "26.0", maximum: "26.6.1", builds: nil)
         ]
         let previewPackages = [
             RepositoryPackage(
@@ -389,7 +388,7 @@ final class PackageRepositoryStore: ObservableObject {
                 sha256: String(repeating: "a", count: 64),
                 expectedSize: nil,
                 supportedOS: ranges,
-                changelog: "Improved spacing and added iOS 27 metadata.",
+                changelog: "Improved spacing and compatibility.",
                 isFeatured: true,
                 isPrivate: false,
                 sharedPassword: nil
@@ -450,12 +449,7 @@ final class PackageRepositoryStore: ObservableObject {
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.7.1", builds: nil),
-            PackageOSRange(minimum: "26.0", maximum: "26.6.1", builds: nil),
-            PackageOSRange(
-                minimum: "27.0",
-                maximum: "27.0",
-                builds: ["24A5355q", "24A5370h", "24A5380h", "24A5390f"]
-            )
+            PackageOSRange(minimum: "26.0", maximum: "26.6.1", builds: nil)
         ]
         let package = RepositoryPackage(
             identifier: "nugget-custom-113",

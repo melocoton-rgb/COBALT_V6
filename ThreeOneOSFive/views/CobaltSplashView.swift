@@ -86,9 +86,11 @@ struct CobaltSplashView: View {
     // Sound
     private let sound = CobaltSoundEngine.shared
 
-    private let accent   = Color(hex: "#F5C242")
-    private let accentLo = Color(hex: "#D49A38")
-    private let bg       = Color(hex: "#060709")
+    @ObservedObject private var store = AccentColorStore.shared
+
+    private var accent: Color { store.accentColor }
+    private var accentLo: Color { store.accentDark }
+    private var bg: Color { store.bgColor }
 
     private let messages = [
         "INITIALIZING CORE",

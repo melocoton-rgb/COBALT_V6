@@ -132,14 +132,14 @@ enum MoonKeyValidator {
     @inline(__always)
     static func verifySecuritySeal() -> Bool {
         guard let seal = FirebaseTokenStore.load(service: "moon.place.security.seal", account: "default"),
-              seal == "V5.2_AUTHORIZED_SESSION" else {
+              (seal == "V6_AUTHORIZED_SESSION" || seal == "V5.2_AUTHORIZED_SESSION") else {
             return false
         }
         return true
     }
 
     static func stampSecuritySeal() {
-        FirebaseTokenStore.save("V5.2_AUTHORIZED_SESSION", service: "moon.place.security.seal", account: "default")
+        FirebaseTokenStore.save("V6_AUTHORIZED_SESSION", service: "moon.place.security.seal", account: "default")
     }
 
     static func removeSecuritySeal() {

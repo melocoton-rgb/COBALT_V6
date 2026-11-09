@@ -1,24 +1,11 @@
 import Foundation
+import UIKit
 
 enum ExploitSupportPolicy {
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
     static let verifiedIOS26Range = "26.0–26.6.1"
-
-    static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
-        (1, nil, "24A5355q"),
-        (2, nil, "24A5370h"),
-        (3, 1, "24A5380h"),
-        (4, 2, "24A5390f")
-    ]
-
-    static func iOS27BetaNumber(for build: String) -> Int? {
-        verifiedIOS27Builds.first { $0.build == build }?.beta
-    }
-
-    static func iOS27PublicBetaNumber(for build: String) -> Int? {
-        verifiedIOS27Builds.first { $0.build == build }?.publicBeta
-    }
+    static let maximumSupportedVersion = "26.6.1"
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
@@ -44,8 +31,66 @@ enum ExploitSupportPolicy {
             return minor < 6 || (minor == 6 && patch <= 1)
         }
 
-        guard major == 27, minor == 0, patch == 0 else { return false }
-        // Se ha habilitado el soporte general para cualquier build de iOS 27.0
-        return true
+        // COBALT V6 upper limit is iOS 26.6.1. All higher versions (including iOS 27) are strictly unsupported.
+        return false
+    }
+
+    struct SystemCompatibilityResult {
+        let isCompatible: Bool
+        let isVerifiable: Bool
+        let major: Int
+        let minor: Int
+        let patch: Int
+        let build: String
+        let formattedVersion: String
+        let statusTitle: String
+        let statusMessage: String
+        let maximumSupported: String
+    }
+
+    static func evaluateDeviceCompatibility() -> SystemCompatibilityResult {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        let major = v.majorVersion
+        let minor = v.minorVersion
+        let patch = v.patchVersion
+        let build = AppInfo.osBuild
+
+        let isVerifiable = major > 0
+        let formatted = "iOS \(major).\(minor).\(patch)"
+        let maximumSupported = "iOS 26.6.1"
+
+        guard isVerifiable else {
+            return SystemCompatibilityResult(
+                isCompatible: false,
+                isVerifiable: false,
+                major: major,
+                minor: minor,
+                patch: patch,
+                build: build,
+                formattedVersion: formatted,
+                statusTitle: "No verificado",
+                statusMessage: "No fue posible verificar automáticamente la versión del sistema operativo.",
+                maximumSupported: maximumSupported
+            )
+        }
+
+        let compatible = isSupported(major: major, minor: minor, patch: patch, build: build)
+        let title = compatible ? "Compatible" : "No compatible"
+        let msg = compatible
+            ? "Tu versión de iOS es compatible con COBALT V6."
+            : "Tu versión de iOS no es compatible con COBALT V6."
+
+        return SystemCompatibilityResult(
+            isCompatible: compatible,
+            isVerifiable: true,
+            major: major,
+            minor: minor,
+            patch: patch,
+            build: build,
+            formattedVersion: formatted,
+            statusTitle: title,
+            statusMessage: msg,
+            maximumSupported: maximumSupported
+        )
     }
 }

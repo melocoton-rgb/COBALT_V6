@@ -107,8 +107,24 @@ private final class MoonPlaceAuthStore: ObservableObject {
     @Published var announcementLevel: String = "info"
     @Published var announcementEnabled: Bool = false
     @Published var supportUrl: String?
+    /// Opciones o funciones desactivadas remotamente por el administrador
+    @Published var disabledFeatures: Set<String> = []
+    @Published var disabledFeatureMessage: String = "Esta función está desactivada por el momento."
     /// URL de descarga cuando la clave requiere actualizar la app.
     @Published var loginUpdateUrl: String?
+
+    func isFeatureDisabled(option: MoonPlacePatchConfig) -> Bool {
+        guard !disabledFeatures.isEmpty else { return false }
+        let id = option.id.lowercased()
+        let nombre = option.nombre.lowercased()
+        let archivo = option.archivo.lowercased()
+        let cat = option.categoria.rawValue.lowercased()
+        
+        return disabledFeatures.contains(id) ||
+               disabledFeatures.contains(nombre) ||
+               disabledFeatures.contains(archivo) ||
+               disabledFeatures.contains(cat)
+    }
     /// UID del documento en Firestore (= el ID real del doc de licencia).
     /// Se obtiene del JWT del custom token y se usa en checkAccess() para
     /// construir el path correcto a /keys/{uid}.
@@ -378,11 +394,12 @@ private final class MoonPlaceAuthStore: ObservableObject {
 
     func fetchGlobalSettings() async {
         guard let docURL = URL(string: "https://firestore.googleapis.com/v1/projects/keyoutsystem-358ef/databases/(default)/documents/settings/global") else { return }
-        guard let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) else { return }
         
         var request = URLRequest(url: docURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         request.httpMethod = "GET"
-        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        if let idToken = FirebaseTokenStore.load(service: "moon.place.firebase.id-token", account: username) {
+            request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        }
         
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -407,6 +424,49 @@ private final class MoonPlaceAuthStore: ObservableObject {
                     if let patchPw = fields["patchPassword"] as? [String: Any], let str = patchPw["stringValue"] as? String {
                         UserDefaults.standard.set(str, forKey: "cobalt_patch_password")
                     }
+
+                    // Feature Flags Remotos (Opciones deshabilitadas por el admin)
+                    if let disabledMsgObj = fields["disabledFeatureMessage"] as? [String: Any],
+                       let customMsg = disabledMsgObj["stringValue"] as? String, !customMsg.isEmpty {
+                        self.disabledFeatureMessage = customMsg
+                    }
+
+                    var parsedDisabled = Set<String>()
+
+                    // 1. Array de strings (IDs de opciones o nombres)
+                    if let arrayObj = fields["disabledFeatures"] as? [String: Any],
+                       let arrayVal = arrayObj["arrayValue"] as? [String: Any],
+                       let values = arrayVal["values"] as? [[String: Any]] {
+                        for v in values {
+                            if let s = v["stringValue"] as? String {
+                                parsedDisabled.insert(s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                            }
+                        }
+                    }
+
+                    // 2. Map de clave -> booleano (true = desactivado)
+                    if let mapObj = fields["disabledFeatures"] as? [String: Any],
+                       let mapVal = mapObj["mapValue"] as? [String: Any],
+                       let mapFields = mapVal["fields"] as? [String: Any] {
+                        for (k, v) in mapFields {
+                            if let boolDict = v as? [String: Any], let isOff = boolDict["booleanValue"] as? Bool, isOff == true {
+                                parsedDisabled.insert(k.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                            }
+                        }
+                    }
+
+                    // 3. String con valores separados por coma
+                    if let strObj = fields["disabledFeatures"] as? [String: Any],
+                       let strVal = strObj["stringValue"] as? String {
+                        for part in strVal.components(separatedBy: ",") {
+                            let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                            if !trimmed.isEmpty {
+                                parsedDisabled.insert(trimmed)
+                            }
+                        }
+                    }
+
+                    self.disabledFeatures = parsedDisabled
                 }
             }
         } catch {
@@ -445,7 +505,7 @@ public struct MoonPlaceView: View {
                 MoonPlaceLoginView(auth: auth)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else if selectedMode == nil {
-                MoonPlaceModeView(auth: auth, selectedMode: $selectedMode)
+                MoonPlaceModeView(auth: auth, selectedMode: $selectedMode, onColorPicker: { showColorPicker = true })
                     .transition(.opacity)
             } else {
                 MoonPlaceSelectorView(
@@ -578,6 +638,14 @@ public struct MoonPlaceView: View {
     private func toggle(_ option: MoonPlacePatchConfig) {
         AntiGhidra.shared.obfuscateControlFlow()
         
+        // Bloqueo de seguridad remoto si la función fue desactivada desde el admin
+        if auth.isFeatureDisabled(option: option) {
+            Task { @MainActor in
+                self.message = auth.disabledFeatureMessage
+            }
+            return
+        }
+        
         // TRAMPA 1: Sello criptográfico
         guard MoonKeyValidator.verifySecuritySeal() else {
             Task { @MainActor in
@@ -673,12 +741,13 @@ public struct MoonPlaceView: View {
 
 private struct MoonPlaceBackground: View {
     var body: some View {
-        CobaltGoldWavesBackground()
+        CobaltDynamicWavesBackground()
     }
 }
 
 private struct MoonPlaceLoginView: View {
     @ObservedObject var auth: MoonPlaceAuthStore
+    @ObservedObject private var theme = AccentColorStore.shared
 
     @State private var key = ""
     private var savedLicenseKey: String {
@@ -698,20 +767,20 @@ private struct MoonPlaceLoginView: View {
             Image("CobaltLogo")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 110, height: 110)
+                .frame(width: 104, height: 104)
                 .clipShape(Circle())
-                .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 2))
-                .moonGlow(MoonPlaceTheme.goldPrimary, radius: 10)
+                .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.8))
+                .moonGlow(theme.accentColor, radius: 8)
 
             Text("WELCOME TO COBALT")
-                .font(.system(size: 26, weight: .heavy, design: .rounded))
-                .foregroundStyle(MoonPlaceTheme.goldTextGradient)
+                .font(CobaltTypography.heroTitle)
+                .foregroundStyle(theme.textGradient)
                 .tracking(1.5)
 
             Text("Secure access to your control system")
-                .font(.subheadline)
-                .foregroundStyle(Color(white: 0.75))
-                .tracking(0.5)
+                .font(CobaltTypography.subtitle)
+                .foregroundStyle(Color(white: 0.70))
+                .tracking(0.3)
                 .multilineTextAlignment(.center)
 
             VStack(spacing: 12) {
@@ -720,10 +789,10 @@ private struct MoonPlaceLoginView: View {
 
             if auth.isRestoring {
                 HStack(spacing: 8) {
-                    ProgressView().tint(MoonPlaceTheme.goldPrimary)
+                    ProgressView().tint(theme.accentColor)
                     Text("RESTORING SESSION...")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                        .font(CobaltTypography.badgeText)
+                        .foregroundStyle(theme.accentColor)
                 }
             }
 
@@ -735,7 +804,7 @@ private struct MoonPlaceLoginView: View {
                     ProgressView().tint(.black)
                 } else {
                     Text("LOGIN")
-                        .font(.headline.weight(.black))
+                        .font(CobaltTypography.cardTitle.weight(.heavy))
                         .tracking(1)
                 }
             }
@@ -743,20 +812,20 @@ private struct MoonPlaceLoginView: View {
             .disabled(auth.isWorking || auth.isRestoring)
 
             Toggle("Remember License Key", isOn: $rememberKey)
-                .font(.caption.weight(.bold))
+                .font(CobaltTypography.cardSubtitle.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.8))
-                .toggleStyle(SwitchToggleStyle(tint: MoonPlaceTheme.goldPrimary))
-                .padding(.top, 10)
+                .toggleStyle(SwitchToggleStyle(tint: theme.accentColor))
+                .padding(.top, 8)
                 .padding(.horizontal, 4)
             
             if let error = auth.errorMessage {
                 Text(error)
-                    .font(.caption.weight(.semibold))
+                    .font(CobaltTypography.cardSubtitle.weight(.semibold))
                     .foregroundStyle(Color(hex: "#FF5252"))
                     .multilineTextAlignment(.center)
             }
         }
-        .cobaltGoldCard(cornerRadius: 22, innerPadding: 24)
+        .cobaltCard(cornerRadius: 22, innerPadding: 24)
         .padding(28)
         .frame(maxWidth: 440)
         .onAppear {
@@ -771,11 +840,31 @@ private struct MoonPlaceLoginView: View {
 private struct MoonPlaceModeView: View {
     @ObservedObject var auth: MoonPlaceAuthStore
     @Binding var selectedMode: MoonPlaceMode?
+    var onColorPicker: () -> Void = {}
+    @ObservedObject private var theme = AccentColorStore.shared
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 20) {
-                
+                // Top Action Bar
+                HStack {
+                    Spacer()
+                    Button(action: onColorPicker) {
+                        Circle()
+                            .fill(Color(hex: "#101116").opacity(0.85))
+                            .frame(width: 40, height: 40)
+                            .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.0))
+                            .overlay(
+                                Image(systemName: "gearshape.fill")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(theme.accentColor)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 4)
+
                 // Top Logo & Header
                 VStack(spacing: 12) {
                     Image("CobaltLogo")
@@ -783,18 +872,17 @@ private struct MoonPlaceModeView: View {
                         .scaledToFit()
                         .frame(width: 86, height: 86)
                         .clipShape(Circle())
-                        .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 2))
-                        .shadow(color: Color(hex: "#E5A93C").opacity(0.4), radius: 10)
-                        .padding(.top, 8)
+                        .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.8))
+                        .shadow(color: theme.accentGlow, radius: 8)
                     
                     Text("PERFILES COBALT")
-                        .font(.system(size: 26, weight: .heavy, design: .rounded))
-                        .foregroundStyle(MoonPlaceTheme.goldTextGradient)
+                        .font(CobaltTypography.heroTitle)
+                        .foregroundStyle(theme.textGradient)
                         .tracking(2)
                     
                     Text("Selecciona tu versión del juego")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color(white: 0.75))
+                        .font(CobaltTypography.subtitle)
+                        .foregroundStyle(Color(white: 0.70))
                     
                     CobaltDiamondDivider()
                 }
@@ -814,30 +902,30 @@ private struct MoonPlaceModeView: View {
                                     .scaledToFit()
                                     .frame(width: 48, height: 48)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.5))
+                                    .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.2))
                                 
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: 3) {
                                     Text(mode.rawValue)
-                                        .font(.system(size: 16, weight: .heavy))
+                                        .font(CobaltTypography.cardTitle)
                                         .foregroundStyle(.white)
                                     
                                     Text("Abrir panel de control")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(Color(white: 0.7))
+                                        .font(CobaltTypography.cardSubtitle)
+                                        .foregroundStyle(Color(white: 0.65))
                                 }
                                 Spacer()
                                 
                                 Circle()
-                                    .fill(Color(hex: "#181920"))
+                                    .fill(Color(hex: "#14151B"))
                                     .frame(width: 34, height: 34)
-                                    .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1))
+                                    .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.0))
                                     .overlay(
                                         Image(systemName: "chevron.right")
-                                            .font(.system(size: 13, weight: .heavy))
-                                            .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                                            .font(.system(size: 13, weight: .bold))
+                                            .foregroundStyle(theme.accentColor)
                                     )
                             }
-                            .cobaltGoldCard(cornerRadius: 18, innerPadding: 16)
+                            .cobaltCard(cornerRadius: 18, innerPadding: 16)
                         }
                         .buttonStyle(.plain)
                     }
@@ -850,22 +938,22 @@ private struct MoonPlaceModeView: View {
                 // Footer / Credits card
                 VStack(spacing: 4) {
                     Text("ENYELL TOOLS Y ALEX LANDS")
-                        .font(.system(size: 12, weight: .heavy))
-                        .foregroundStyle(MoonPlaceTheme.goldTextGradient)
+                        .font(CobaltTypography.cardTitle.weight(.heavy))
+                        .foregroundStyle(theme.textGradient)
                         .tracking(1)
                     Text("Enyell Dev")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CobaltTypography.cardSubtitle.weight(.medium))
                         .foregroundStyle(.white)
                     Text("Systems Developer & Designer")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Color(white: 0.8))
+                        .font(CobaltTypography.footer)
+                        .foregroundStyle(Color(white: 0.75))
                     Text("COBALT V6 · Versión 6.0")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                        .font(CobaltTypography.footer.weight(.bold))
+                        .foregroundStyle(theme.accentColor)
                         .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity)
-                .cobaltGoldCard(cornerRadius: 18, innerPadding: 14)
+                .cobaltCard(cornerRadius: 18, innerPadding: 14)
                 .padding(.top, 6)
                 .padding(.bottom, 24)
             }
@@ -886,6 +974,8 @@ private struct MoonPlaceSelectorView: View {
     let onColorPicker: () -> Void
 
     @State private var activeTab: MoonPlaceCategory = .aimbot
+    @State private var disabledAlertText: String?
+    @ObservedObject private var theme = AccentColorStore.shared
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -894,13 +984,13 @@ private struct MoonPlaceSelectorView: View {
                 HStack {
                     Button(action: onBack) { 
                         Circle()
-                            .fill(Color(hex: "#101014").opacity(0.85))
+                            .fill(Color(hex: "#101116").opacity(0.85))
                             .frame(width: 40, height: 40)
-                            .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.2))
+                            .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.0))
                             .overlay(
                                 Image(systemName: "chevron.left")
-                                    .font(.system(size: 15, weight: .heavy))
-                                    .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(theme.accentColor)
                             )
                     }
                     .buttonStyle(.plain)
@@ -908,7 +998,7 @@ private struct MoonPlaceSelectorView: View {
                     Spacer()
                     
                     Text("COBALT")
-                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .font(CobaltTypography.screenTitle)
                         .foregroundStyle(.white)
                         .tracking(3)
                     
@@ -916,13 +1006,13 @@ private struct MoonPlaceSelectorView: View {
                     
                     Button(action: onColorPicker) {
                         Circle()
-                            .fill(Color(hex: "#101014").opacity(0.85))
+                            .fill(Color(hex: "#101116").opacity(0.85))
                             .frame(width: 40, height: 40)
-                            .overlay(Circle().stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.2))
+                            .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.0))
                             .overlay(
                                 Image(systemName: "gearshape.fill")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                                    .foregroundStyle(theme.accentColor)
                             )
                     }
                     .buttonStyle(.plain)
@@ -933,21 +1023,21 @@ private struct MoonPlaceSelectorView: View {
                 // Header Card ("Panel de control", mode name with red accent, status badge)
                 VStack(spacing: 8) {
                     Text("Panel de control")
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
+                        .font(CobaltTypography.screenTitle)
                         .foregroundStyle(.white)
                     
                     HStack(spacing: 8) {
                         Rectangle()
-                            .fill(LinearGradient(colors: [Color.clear, MoonPlaceTheme.goldPrimary], startPoint: .leading, endPoint: .trailing))
+                            .fill(LinearGradient(colors: [Color.clear, theme.accentColor.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
                             .frame(width: 28, height: 1)
                         
                         Text("• \(mode.rawValue) •")
-                            .font(.system(size: 13, weight: .heavy))
+                            .font(CobaltTypography.subtitle.weight(.bold))
                             .foregroundStyle(Color(hex: "#FF3B30"))
                             .tracking(0.5)
                         
                         Rectangle()
-                            .fill(LinearGradient(colors: [MoonPlaceTheme.goldPrimary, Color.clear], startPoint: .leading, endPoint: .trailing))
+                            .fill(LinearGradient(colors: [theme.accentColor.opacity(0.6), Color.clear], startPoint: .leading, endPoint: .trailing))
                             .frame(width: 28, height: 1)
                     }
                     
@@ -957,8 +1047,8 @@ private struct MoonPlaceSelectorView: View {
                             .frame(width: 6, height: 6)
                             .shadow(color: Color(hex: "#22C55E"), radius: 3)
                         Text("Sistema en línea")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.9))
+                            .font(CobaltTypography.badgeText)
+                            .foregroundStyle(Color.white.opacity(0.92))
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
@@ -966,7 +1056,7 @@ private struct MoonPlaceSelectorView: View {
                     .overlay(Capsule().stroke(Color(hex: "#22C55E").opacity(0.4), lineWidth: 1))
                 }
                 .frame(maxWidth: .infinity)
-                .cobaltGoldCard(cornerRadius: 20, innerPadding: 16)
+                .cobaltCard(cornerRadius: 20, innerPadding: 16)
                 
                 // Category Tabs Selector
                 HStack(spacing: 4) {
@@ -979,13 +1069,13 @@ private struct MoonPlaceSelectorView: View {
                             }
                         } label: {
                             Text(tab.rawValue)
-                                .font(.system(size: 12, weight: activeTab == tab ? .heavy : .bold))
+                                .font(CobaltTypography.tabTitle)
                                 .foregroundStyle(activeTab == tab ? Color.black : Color.white.opacity(0.85))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                                 .background(
                                     activeTab == tab
-                                        ? AnyView(RoundedRectangle(cornerRadius: 12).fill(MoonPlaceTheme.goldActiveTabGradient).shadow(color: Color(hex: "#E5A93C").opacity(0.5), radius: 5, x: 0, y: 1))
+                                        ? AnyView(RoundedRectangle(cornerRadius: 12).fill(theme.activeTabGradient).shadow(color: theme.accentGlow, radius: 4, x: 0, y: 1))
                                         : AnyView(Color.clear)
                                 )
                         }
@@ -993,9 +1083,8 @@ private struct MoonPlaceSelectorView: View {
                     }
                 }
                 .padding(4)
-                .background(Color(hex: "#101014").opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.2))
-                .shadow(color: Color(hex: "#E5A93C").opacity(0.2), radius: 6)
+                .background(Color(hex: "#0F1116").opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(theme.borderGradient, lineWidth: 1.0))
                 .padding(.vertical, 4)
 
                 // List of options for the active tab
@@ -1005,17 +1094,27 @@ private struct MoonPlaceSelectorView: View {
                         VStack(spacing: 8) {
                             Image(systemName: "tray.fill")
                                 .font(.title2)
-                                .foregroundStyle(MoonPlaceTheme.goldPrimary.opacity(0.6))
+                                .foregroundStyle(theme.accentColor.opacity(0.6))
                             Text("No hay opciones disponibles")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(CobaltTypography.cardSubtitle)
                                 .foregroundStyle(Color.white.opacity(0.5))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 36)
-                        .cobaltGoldCard(cornerRadius: 16, innerPadding: 16)
+                        .cobaltCard(cornerRadius: 16, innerPadding: 16)
                     } else {
                         ForEach(visibleOptions) { option in
-                            MoonPlaceToggleRow(option: option, items: items, workingOptionID: workingOptionID, isBusy: isBusy, onToggle: onToggle)
+                            MoonPlaceToggleRow(
+                                auth: auth,
+                                option: option,
+                                items: items,
+                                workingOptionID: workingOptionID,
+                                isBusy: isBusy,
+                                onToggle: onToggle,
+                                onDisabledTap: { msg in
+                                    disabledAlertText = msg
+                                }
+                            )
                         }
                     }
                 }
@@ -1028,50 +1127,95 @@ private struct MoonPlaceSelectorView: View {
             .padding(.horizontal, 20)
             .frame(maxWidth: 480)
         }
+        .onAppear {
+            Task {
+                await auth.fetchGlobalSettings()
+            }
+        }
+        .alert("Función no disponible", isPresented: Binding(
+            get: { disabledAlertText != nil },
+            set: { if !$0 { disabledAlertText = nil } }
+        )) {
+            Button("Entendido", role: .cancel) { }
+        } message: {
+            Text(disabledAlertText ?? "Esta función está desactivada por el momento.")
+        }
     }
 }
 
 private struct MoonPlaceToggleRow: View {
+    @ObservedObject var auth: MoonPlaceAuthStore
     let option: MoonPlacePatchConfig
     let items: [PatchLibraryItem]
     let workingOptionID: String?
     let isBusy: Bool
     let onToggle: (MoonPlacePatchConfig) -> Void
+    let onDisabledTap: (String) -> Void
     
     @State private var isApplied: Bool = false
     @State private var refreshId = UUID()
+    @ObservedObject private var theme = AccentColorStore.shared
+    
+    private var isDisabled: Bool {
+        auth.isFeatureDisabled(option: option)
+    }
     
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "scope")
+            Image(systemName: isDisabled ? "pause.circle.fill" : "scope")
                 .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                .foregroundStyle(isDisabled ? Color.red.opacity(0.85) : theme.accentColor)
                 .frame(width: 26, alignment: .center)
             
-            Text(option.nombre)
-                .font(.system(size: 13, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(option.nombre)
+                    .font(CobaltTypography.rowTitle)
+                    .foregroundStyle(isDisabled ? Color.white.opacity(0.42) : .white)
+                
+                if isDisabled {
+                    Text("Desactivado temporalmente")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.red.opacity(0.85))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             
             Button {
+                if isDisabled {
+                    let impact = UINotificationFeedbackGenerator()
+                    impact.notificationOccurred(.warning)
+                    onDisabledTap(auth.disabledFeatureMessage)
+                    return
+                }
                 let impact = UIImpactFeedbackGenerator(style: isApplied ? .soft : .medium)
                 impact.impactOccurred()
                 onToggle(option)
             } label: {
                 if workingOptionID == option.id {
-                    ProgressView().tint(MoonPlaceTheme.goldPrimary)
+                    ProgressView().tint(theme.accentColor)
                         .frame(width: 50, height: 28)
+                } else if isDisabled {
+                    ZStack {
+                        Capsule()
+                            .fill(Color(hex: "#1A1515").opacity(0.85))
+                            .frame(width: 50, height: 28)
+                            .overlay(Capsule().stroke(Color.red.opacity(0.4), lineWidth: 1))
+                        
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color.red.opacity(0.8))
+                    }
                 } else {
                     ZStack(alignment: isApplied ? .trailing : .leading) {
                         Capsule()
                             .fill(
                                 isApplied
-                                    ? AnyShapeStyle(MoonPlaceTheme.goldActiveTabGradient)
-                                    : AnyShapeStyle(LinearGradient(colors: [Color(hex: "#23252E"), Color(hex: "#1A1B22")], startPoint: .top, endPoint: .bottom))
+                                    ? AnyShapeStyle(theme.activeTabGradient)
+                                    : AnyShapeStyle(LinearGradient(colors: [Color(hex: "#22252D"), Color(hex: "#181920")], startPoint: .top, endPoint: .bottom))
                             )
                             .frame(width: 50, height: 28)
-                            .overlay(Capsule().stroke(isApplied ? MoonPlaceTheme.goldPrimary : Color(hex: "#3A3D49"), lineWidth: 1))
-                            .shadow(color: isApplied ? Color(hex: "#E5A93C").opacity(0.4) : Color.clear, radius: 4)
+                            .overlay(Capsule().stroke(isApplied ? theme.accentColor : Color(hex: "#353842"), lineWidth: 1))
+                            .shadow(color: isApplied ? theme.accentGlow : Color.clear, radius: 4)
 
                         Circle()
                             .fill(Color.white)
@@ -1084,10 +1228,12 @@ private struct MoonPlaceToggleRow: View {
             .disabled(isBusy || workingOptionID != nil)
             .buttonStyle(.plain)
         }
-        .cobaltGoldCard(cornerRadius: 16, innerPadding: 14)
+        .cobaltCard(cornerRadius: 16, innerPadding: 14)
+        .opacity(isDisabled ? 0.72 : 1.0)
         .onAppear { checkStatus() }
         .onChange(of: workingOptionID) { _ in checkStatus() }
         .onChange(of: items.count) { _ in checkStatus() }
+        .onChange(of: auth.disabledFeatures) { _ in checkStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ForceRefreshToggles"))) { _ in checkStatus() }
     }
     
@@ -1100,6 +1246,10 @@ private struct MoonPlaceToggleRow: View {
                 }.value
                 await MainActor.run {
                     self.isApplied = applied
+                    // Si el administrador apagó la función mientras estaba aplicada, auto-desactivarla de forma segura
+                    if self.isDisabled && applied {
+                        self.onToggle(self.option)
+                    }
                 }
             } else {
                 await MainActor.run {
@@ -1113,6 +1263,7 @@ private struct MoonPlaceToggleRow: View {
 private struct MoonPlacePatchInfoView: View {
     let option: MoonPlacePatchConfig
     let item: PatchLibraryItem?
+    @ObservedObject private var theme = AccentColorStore.shared
 
     var body: some View {
         VStack(spacing: 18) {
@@ -1121,14 +1272,15 @@ private struct MoonPlacePatchInfoView: View {
                 .scaledToFit()
                 .frame(width: 90, height: 90)
                 .clipShape(Circle())
-                .moonGlow(MoonPlaceTheme.goldPrimary, radius: 8)
+                .moonGlow(theme.accentColor, radius: 8)
 
-            Text(option.nombre).font(.title2.bold())
+            Text(option.nombre).font(CobaltTypography.screenTitle)
             Text(item?.packageURL.lastPathComponent ?? "Package not loaded")
-                .font(.caption)
+                .font(CobaltTypography.cardSubtitle)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             Text("Use the tile to apply the packaged patch or restore its original files.")
+                .font(CobaltTypography.cardSubtitle)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
         }
@@ -1141,20 +1293,22 @@ private struct MoonPlaceField: View {
     let title: String
     @Binding var text: String
     let icon: String
+    @ObservedObject private var theme = AccentColorStore.shared
 
     var body: some View {
         HStack {
             Image(systemName: icon)
-                .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                .foregroundStyle(theme.accentColor)
             TextField(title, text: $text)
+                .font(CobaltTypography.cardTitle)
                 .foregroundStyle(.white)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         }
         .padding(14)
-        .background(Color(hex: "#101014").opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(MoonPlaceTheme.goldBorderGradient, lineWidth: 1.2))
-        .shadow(color: Color(hex: "#E5A93C").opacity(0.2), radius: 6)
+        .background(Color(hex: "#101116").opacity(0.85), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.borderGradient, lineWidth: 1.0))
+        .shadow(color: theme.accentGlow, radius: 4)
     }
 }
 
@@ -1177,11 +1331,11 @@ private struct MoonPlaceAccountBadge: View {
                 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(auth.username.isEmpty ? "EA-8SM" : auth.username)
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(CobaltTypography.cardTitle)
                         .foregroundStyle(.white)
                     Text("Licencia vinculada")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color(white: 0.7))
+                        .font(CobaltTypography.cardSubtitle)
+                        .foregroundStyle(Color(white: 0.65))
                 }
                 
                 Spacer()
@@ -1191,8 +1345,8 @@ private struct MoonPlaceAccountBadge: View {
                         .fill(Color(hex: "#22C55E"))
                         .frame(width: 6, height: 6)
                         .shadow(color: Color(hex: "#22C55E"), radius: 4)
-                    Text("Suscripción activa")
-                        .font(.system(size: 12, weight: .bold))
+                    Text("Activo")
+                        .font(CobaltTypography.badgeText)
                         .foregroundStyle(Color(hex: "#22C55E"))
                 }
                 .padding(.horizontal, 12)
@@ -1200,7 +1354,7 @@ private struct MoonPlaceAccountBadge: View {
                 .background(Color(hex: "#0A2012").opacity(0.85), in: Capsule())
                 .overlay(Capsule().stroke(Color(hex: "#22C55E").opacity(0.6), lineWidth: 1))
             }
-            .cobaltGoldCard(cornerRadius: 18, innerPadding: 16)
+            .cobaltCard(cornerRadius: 18, innerPadding: 16)
             
             // Card 2: Expiration date & Remaining days
             HStack(spacing: 16) {
@@ -1216,16 +1370,16 @@ private struct MoonPlaceAccountBadge: View {
                 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Vence: " + auth.formattedExpiresAt)
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(CobaltTypography.cardTitle)
                         .foregroundStyle(.white)
                     Text("Quedan \(auth.remainingDaysFormatted) días")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color(white: 0.7))
+                        .font(CobaltTypography.cardSubtitle)
+                        .foregroundStyle(Color(white: 0.65))
                 }
                 
                 Spacer()
             }
-            .cobaltGoldCard(cornerRadius: 18, innerPadding: 16)
+            .cobaltCard(cornerRadius: 18, innerPadding: 16)
         }
     }
 }
@@ -1233,66 +1387,69 @@ private struct MoonPlaceAccountBadge: View {
 /// Compact user + expiry block shown at the bottom of the control panel (Matching Image 1).
 private struct MoonPlaceControlPanelUserBadge: View {
     @ObservedObject var auth: MoonPlaceAuthStore
+    @ObservedObject private var theme = AccentColorStore.shared
 
     var body: some View {
         HStack(spacing: 16) {
             // Left Column: User info
             HStack(spacing: 12) {
                 Circle()
-                    .fill(Color(hex: "#2A2010"))
+                    .fill(Color(hex: "#16171E"))
                     .frame(width: 42, height: 42)
-                    .overlay(Circle().stroke(MoonPlaceTheme.goldPrimary, lineWidth: 1.2))
+                    .overlay(Circle().stroke(theme.borderGradient, lineWidth: 1.0))
                     .overlay(
                         Image(systemName: "person.fill")
                             .font(.system(size: 18))
-                            .foregroundStyle(MoonPlaceTheme.goldPrimary)
+                            .foregroundStyle(theme.accentColor)
                     )
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(auth.username.isEmpty ? "EA-8SM" : auth.username)
-                        .font(.system(size: 15, weight: .heavy))
+                        .font(CobaltTypography.cardTitle)
                         .foregroundStyle(.white)
                     Text("Vence: " + auth.formattedExpiresAt)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color(white: 0.7))
+                        .font(CobaltTypography.cardSubtitle)
+                        .foregroundStyle(Color(white: 0.65))
                 }
             }
 
             Spacer()
 
-            // Vertical Gold Divider
+            // Vertical Accent Divider
             Rectangle()
-                .fill(MoonPlaceTheme.goldBorderGradient)
+                .fill(theme.dividerGradient)
                 .frame(width: 1, height: 36)
 
             Spacer()
 
-            // Right Column: Days remaining in large gold typography
+            // Right Column: Days remaining in large dynamic typography
             VStack(spacing: 0) {
                 Text(auth.remainingDaysFormatted)
-                    .font(.system(size: 22, weight: .heavy, design: .rounded))
-                    .foregroundStyle(MoonPlaceTheme.goldTextGradient)
+                    .font(CobaltTypography.statNumber)
+                    .foregroundStyle(theme.textGradient)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text("días")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(white: 0.7))
+                    .font(CobaltTypography.statLabel)
+                    .foregroundStyle(Color(white: 0.65))
             }
             .frame(minWidth: 80, alignment: .trailing)
         }
-        .cobaltGoldCard(cornerRadius: 18, innerPadding: 14)
+        .cobaltCard(cornerRadius: 18, innerPadding: 14)
     }
 }
 
 private struct MoonPlacePrimaryButton: ButtonStyle {
+    @ObservedObject private var theme = AccentColorStore.shared
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline.weight(.heavy))
+            .font(CobaltTypography.cardTitle.weight(.heavy))
             .foregroundStyle(Color.black)
             .frame(maxWidth: .infinity)
             .padding(16)
-            .background(MoonPlaceTheme.goldActiveTabGradient, in: RoundedRectangle(cornerRadius: 14))
-            .shadow(color: Color(hex: "#E5A93C").opacity(0.4), radius: 6, x: 0, y: 1)
+            .background(theme.activeTabGradient, in: RoundedRectangle(cornerRadius: 14))
+            .shadow(color: theme.accentGlow, radius: 6, x: 0, y: 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.spring(response: 0.2), value: configuration.isPressed)
     }
@@ -1451,7 +1608,7 @@ private struct MoonPlacePanelSettingsView: View {
                         .buttonStyle(.plain)
 
                         // Footer version
-                        Text("COBALT V5.2 · Versión 5.2")
+                        Text("COBALT V6 · Versión 6.0")
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.white.opacity(0.3))
                             .padding(.top, 8)
@@ -1566,101 +1723,8 @@ private struct MoonPlaceAnnouncementModal: View {
 import SwiftUI
 import Combine
 
-// MARK: - Preset accent colors for COBALT
+// MARK: - Appearance & Color Picker View
 
-struct CobaltColorPreset: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let hex: String
-    var color: Color { Color(hex: hex) }
-}
-
-extension CobaltColorPreset {
-    static let presets: [CobaltColorPreset] = [
-        // Blues
-        .init(id: "cobalt_blue",  name: "Cobalt",   hex: "#168BFF"),
-        .init(id: "ice_blue",     name: "Ice",       hex: "#00C8FF"),
-        .init(id: "navy",         name: "Navy",      hex: "#3D5AFE"),
-        // Purples
-        .init(id: "violet",       name: "Violet",    hex: "#A855F7"),
-        .init(id: "neon_purple",  name: "Neon",      hex: "#D946EF"),
-        .init(id: "lavender",     name: "Lavender",  hex: "#818CF8"),
-        // Reds / Pinks
-        .init(id: "crimson",      name: "Crimson",   hex: "#EF4444"),
-        .init(id: "rose",         name: "Rose",      hex: "#FB7185"),
-        .init(id: "hot_pink",     name: "Pink",      hex: "#FF0099"),
-        // Oranges / Yellows
-        .init(id: "orange",       name: "Orange",    hex: "#F97316"),
-        .init(id: "amber",        name: "Amber",     hex: "#F59E0B"),
-        .init(id: "gold",         name: "Gold",      hex: "#F5C242"),
-        // Greens / Cyans
-        .init(id: "emerald",      name: "Emerald",   hex: "#10B981"),
-        .init(id: "lime",         name: "Lime",      hex: "#84CC16"),
-        .init(id: "cyan",         name: "Cyan",      hex: "#06B6D4"),
-        // Neutrals
-        .init(id: "silver",       name: "Silver",    hex: "#94A3B8"),
-        .init(id: "white",        name: "White",     hex: "#F1F5F9"),
-    ]
-}
-
-// MARK: - Accent Color Manager
-
-extension CobaltColorPreset {
-    static let bgPresets: [CobaltColorPreset] = [
-        // Clsicos
-        .init(id: "bg_dark", name: "Classic", hex: "#08090B"),
-        .init(id: "bg_onyx", name: "Onyx", hex: "#141518"),
-        .init(id: "bg_charcoal", name: "Charcoal", hex: "#1C1E24"),
-        // Azules / Navy
-        .init(id: "bg_midnight", name: "Midnight", hex: "#0B0F19"),
-        .init(id: "bg_navy", name: "Dark Navy", hex: "#050B14"),
-        .init(id: "bg_ocean", name: "Abyss", hex: "#04101A"),
-        .init(id: "bg_indigo", name: "Deep Indigo", hex: "#0A0B1E"),
-        // Morados / Prpuras
-        .init(id: "bg_deep_purple", name: "Deep Purple", hex: "#11091A"),
-        .init(id: "bg_plum", name: "Plum", hex: "#1E0F1E"),
-        // Verdes
-        .init(id: "bg_emerald", name: "Dark Emerald", hex: "#06140D"),
-        .init(id: "bg_forest", name: "Forest", hex: "#09170E"),
-        // Rojos / Naranjas
-        .init(id: "bg_crimson", name: "Dark Blood", hex: "#1A0808"),
-        .init(id: "bg_maroon", name: "Maroon", hex: "#1E0B0B"),
-        .init(id: "bg_chocolate", name: "Cocoa", hex: "#170D08"),
-        // Extra
-        .init(id: "bg_gold_dark", name: "Dark Gold", hex: "#1A150A")
-    ]
-}
-
-final class AccentColorStore: ObservableObject {
-    static let shared = AccentColorStore()
-
-    private let storageKey = "cobalt.accent.color.preset.id"
-    private let bgStorageKey = "cobalt.bg.color.preset.id"
-
-    @Published private(set) var current: CobaltColorPreset
-    @Published private(set) var currentBg: CobaltColorPreset
-
-    private init() {
-        let savedID = UserDefaults.standard.string(forKey: "cobalt.accent.color.preset.id") ?? "gold"
-        current = CobaltColorPreset.presets.first { $0.id == savedID } ?? CobaltColorPreset.presets[0]
-
-        let savedBgID = UserDefaults.standard.string(forKey: "cobalt.bg.color.preset.id") ?? "bg_dark"
-        currentBg = CobaltColorPreset.bgPresets.first { $0.id == savedBgID } ?? CobaltColorPreset.bgPresets[0]
-    }
-
-    func select(_ preset: CobaltColorPreset) {
-        current = preset
-        UserDefaults.standard.set(preset.id, forKey: storageKey)
-    }
-
-    func selectBg(_ preset: CobaltColorPreset) {
-        currentBg = preset
-        UserDefaults.standard.set(preset.id, forKey: bgStorageKey)
-    }
-
-    var accentColor: Color { current.color }
-    var bgColor: Color { currentBg.color }
-}
 
 
 
@@ -1853,7 +1917,7 @@ struct CobaltColorPickerView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.system(size: 15, weight: .semibold))
-                    Text("COBALT V5.2")
+                    Text("COBALT V6")
                         .font(.system(size: 14, weight: .bold))
                 }
                 .foregroundStyle(.black)
